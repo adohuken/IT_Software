@@ -32,7 +32,7 @@ try {
     
     $cred_web = [];
     foreach ($cred_web_raw as $cw) {
-        $cw['pass_plain'] = !empty($cw['password_cifrado']) ? Security::decrypt($cw['password_cifrado']) : '';
+        $cw['tiene_password'] = !empty($cw['password_cifrado']);
         $cred_web[] = $cw;
     }
 } catch (Exception $e) {
@@ -234,11 +234,11 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                     <td class="py-3.5 px-4">
                                         <div class="flex items-center gap-2">
-                                            <input type="password" readonly value="<?= htmlspecialchars($cw['pass_plain']) ?>" id="web_pass_<?= $cw['id'] ?>" class="bg-slate-100 border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-mono text-slate-800 w-32 focus:outline-none">
-                                            <button onclick="togglePassVisibility('web_pass_<?= $cw['id'] ?>', this)" class="p-1 text-slate-400 hover:text-slate-600" title="Mostrar/Ocultar">
+                                            <input type="password" readonly value="<?= $cw['tiene_password'] ? '••••••••' : '' ?>" id="web_pass_<?= $cw['id'] ?>" data-tipo="web" data-id="<?= (int)$cw['id'] ?>" class="bg-slate-100 border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-mono text-slate-800 w-32 focus:outline-none">
+                                            <button type="button" onclick="togglePassVisibility('web_pass_<?= $cw['id'] ?>', this)" class="p-1 text-slate-400 hover:text-slate-600" title="Mostrar/Ocultar">
                                                 <i class="fa-solid fa-eye text-xs"></i>
                                             </button>
-                                            <button onclick="copiarAlPortapapeles('<?= htmlspecialchars($cw['pass_plain'], ENT_QUOTES) ?>')" class="p-1 text-slate-400 hover:text-cyan-600" title="Copiar Contraseña">
+                                            <button type="button" onclick="copiarPassWebSafe('web_pass_<?= $cw['id'] ?>', this)" class="p-1 text-slate-400 hover:text-cyan-600" title="Copiar Contraseña">
                                                 <i class="fa-solid fa-copy text-xs"></i>
                                             </button>
                                         </div>
@@ -478,15 +478,70 @@ require_once __DIR__ . '/../../includes/header.php';
         document.getElementById('modalNuevaCredWeb').classList.remove('hidden');
     }
 
-    function togglePassVisibility(id, btn) {
+    async function revealPasswordWeb(id) {
+        if (!id) return null;
+        try {
+            const resp = await fetch('../../api/reveal.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tipo: 'web', id: id })
+            });
+            const data = await resp.json();
+            if (data && data.success) {
+                return data.password;
+            }
+            return null;
+        } catch (e) {
+            console.error('Error revelando contraseña web:', e);
+            return null;
+        }
+    }
+
+    async function togglePassVisibility(id, btn) {
         const inp = document.getElementById(id);
+        if (!inp) return;
+
         if (inp.type === 'password') {
+            if (inp.dataset.id && (inp.value === '••••••••' || !inp.value)) {
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i>';
+                const plain = await revealPasswordWeb(inp.dataset.id);
+                if (plain !== null) {
+                    inp.value = plain;
+                } else {
+                    btn.innerHTML = '<i class="fa-solid fa-eye text-xs"></i>';
+                    alert('No se pudo descifrar o no está autorizado.');
+                    return;
+                }
+            }
             inp.type = 'text';
             btn.innerHTML = '<i class="fa-solid fa-eye-slash text-xs"></i>';
         } else {
             inp.type = 'password';
             btn.innerHTML = '<i class="fa-solid fa-eye text-xs"></i>';
         }
+    }
+
+    async function copiarPassWebSafe(id, btn) {
+        const inp = document.getElementById(id);
+        if (!inp) return;
+        let pass = inp.value;
+        if (inp.dataset.id && (pass === '••••••••' || !pass)) {
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i>';
+            pass = await revealPasswordWeb(inp.dataset.id);
+            btn.innerHTML = originalHtml;
+            if (pass !== null) {
+                inp.value = pass;
+            } else {
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+        }
+        navigator.clipboard.writeText(pass).then(() => {
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check text-xs text-emerald-600"></i>';
+            setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
+        });
     }
 
     function copiarAlPortapapeles(txt) {

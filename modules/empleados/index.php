@@ -49,13 +49,9 @@ if ($details_id > 0) {
         $stmt_m365->execute([$details_id]);
         $ficha_m365 = $stmt_m365->fetch();
 
-        // Descifrar contraseña de M365 si tiene
-        if ($ficha_m365 && !empty($ficha_m365['password_cifrado'])) {
-            try {
-                $ficha_m365['password_clear'] = Security::decrypt($ficha_m365['password_cifrado']);
-            } catch (Exception $e) {
-                $ficha_m365['password_clear'] = '[Error al descifrar]';
-            }
+        // Verificar existencia de contraseña de M365
+        if ($ficha_m365) {
+            $ficha_m365['tiene_password'] = !empty($ficha_m365['password_cifrado']);
         }
 
         // D. Buscar credenciales personales
@@ -69,20 +65,12 @@ if ($details_id > 0) {
         $ficha_cred_pers = $stmt_cred_pers->fetchAll();
 
         foreach ($ficha_cred_pers as &$cred) {
-            if (!empty($cred['password_cifrado'])) {
-                try {
-                    $cred['password_clear'] = Security::decrypt($cred['password_cifrado']);
-                } catch (Exception $e) {
-                    $cred['password_clear'] = '[Error]';
-                }
-            } else {
-                $cred['password_clear'] = '';
-            }
+            $cred['tiene_password'] = !empty($cred['password_cifrado']);
         }
         $ficha_pc_pin = '';
         foreach ($ficha_cred_pers as $fcp) {
             if ($fcp['tipo'] === 'PC PIN') {
-                $ficha_pc_pin = $fcp['password_clear'];
+                $ficha_pc_pin = $fcp['usuario'];
                 break;
             }
         }
@@ -131,16 +119,16 @@ $equipos_asignados_db = $db->query("
 
 $equipos_por_empleado = [];
 foreach ($equipos_asignados_db as $eqItem) {
-    $eqItem['eq_pass_plain'] = !empty($eqItem['eq_pass_cifrado']) ? Security::decrypt($eqItem['eq_pass_cifrado']) : '';
-    $eqItem['eq_bitlocker_plain'] = !empty($eqItem['clave_bitlocker']) ? Security::decrypt($eqItem['clave_bitlocker']) : '';
+    $eqItem['tiene_password'] = !empty($eqItem['eq_pass_cifrado']);
+    $eqItem['tiene_bitlocker'] = !empty($eqItem['clave_bitlocker']);
     $equipos_por_empleado[$eqItem['empleado_id']][] = $eqItem;
 }
 
 foreach ($empleados as &$eRow) {
-    $eRow['pc_pin'] = !empty($eRow['pc_pin_cifrado']) ? Security::decrypt($eRow['pc_pin_cifrado']) : '';
-    $eRow['pass_gmail_plain'] = !empty($eRow['password_gmail_cifrado']) ? Security::decrypt($eRow['password_gmail_cifrado']) : '';
-    $eRow['pass_ag_plain'] = !empty($eRow['pass_ag_cifrado']) ? Security::decrypt($eRow['pass_ag_cifrado']) : '';
-    $eRow['m365_pass_plain'] = !empty($eRow['m365_pass_cifrado']) ? Security::decrypt($eRow['m365_pass_cifrado']) : '';
+    $eRow['tiene_pin'] = !empty($eRow['pc_pin_cifrado']);
+    $eRow['tiene_gmail_pass'] = !empty($eRow['password_gmail_cifrado']);
+    $eRow['tiene_ag_pass'] = !empty($eRow['pass_ag_cifrado']);
+    $eRow['tiene_m365_pass'] = !empty($eRow['m365_pass_cifrado']);
     $eRow['equipos_lista'] = $equipos_por_empleado[$eRow['id']] ?? [];
 }
 unset($eRow);
@@ -691,11 +679,13 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         document.getElementById('edit_emp_departamento').value = emp.departamento || '';
         document.getElementById('edit_emp_sucursal').value = emp.sucursal_id || '';
 
-        // Popular credenciales personales
+        // Popular credenciales personales de forma segura
         document.getElementById('edit_emp_pin').value = emp.pc_pin || '';
-        document.getElementById('edit_emp_pass_ag').value = emp.pass_ag_plain || '';
+        document.getElementById('edit_emp_pass_ag').value = '';
+        document.getElementById('edit_emp_pass_ag').placeholder = emp.tiene_ag_pass ? '(Sin cambios - protegida)' : 'Ej: Vmaster#2026';
         document.getElementById('edit_emp_gmail').value = emp.correo_gmail || '';
-        document.getElementById('edit_emp_pass_gmail').value = emp.pass_gmail_plain || '';
+        document.getElementById('edit_emp_pass_gmail').value = '';
+        document.getElementById('edit_emp_pass_gmail').placeholder = emp.tiene_gmail_pass ? '(Sin cambios - protegida)' : 'Ej: Password123!';
 
         // Popular equipos actualmente asignados
         const eqContainer = document.getElementById('edit_emp_equipos_actuales_container');
@@ -1083,16 +1073,94 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         });
     }
 
-    function toggleFieldPass(inputId, iconId) {
+    async function revealPasswordEmp(tipo, id) {
+        if (!tipo || !id) return null;
+        try {
+            const resp = await fetch('../../api/reveal.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tipo: tipo, id: id })
+            });
+            const data = await resp.json();
+            if (data && data.success) {
+                return data.password;
+            }
+            return null;
+        } catch (e) {
+            console.error('Error revelando contraseña empleado:', e);
+            return null;
+        }
+    }
+
+    async function toggleFieldPass(inputId, iconId) {
         const inp = document.getElementById(inputId);
         const ico = document.getElementById(iconId);
-        if (!inp || !ico) return;
+        if (!inp) return;
+
+        if (inp.dataset.tipo && inp.dataset.id && (inp.value === '••••••••' || !inp.value)) {
+            const originalIco = ico ? ico.className : '';
+            if (ico) ico.className = 'fa-solid fa-spinner fa-spin text-slate-500';
+            const plain = await revealPasswordEmp(inp.dataset.tipo, inp.dataset.id);
+            if (plain !== null) {
+                inp.value = plain;
+            } else {
+                if (ico) ico.className = originalIco;
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+        }
+
         if (inp.type === 'password') {
             inp.type = 'text';
-            ico.className = 'fa-solid fa-eye-slash text-slate-700';
+            if (ico) ico.className = 'fa-solid fa-eye-slash text-slate-700';
         } else {
             inp.type = 'password';
-            ico.className = 'fa-solid fa-eye text-slate-500';
+            if (ico) ico.className = 'fa-solid fa-eye text-slate-500';
+        }
+    }
+
+    async function copiarFieldPassSafe(inputId, btn) {
+        const inp = document.getElementById(inputId);
+        if (!inp) return;
+        let pass = inp.value;
+        if (inp.dataset.tipo && inp.dataset.id && (pass === '••••••••' || !pass)) {
+            const originalIcon = btn ? btn.innerHTML : '';
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i>';
+            pass = await revealPasswordEmp(inp.dataset.tipo, inp.dataset.id);
+            if (btn) btn.innerHTML = originalIcon;
+            if (pass !== null) {
+                inp.value = pass;
+            } else {
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+        }
+        navigator.clipboard.writeText(pass).then(() => {
+            if (btn) {
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check text-xs text-emerald-600"></i>';
+                setTimeout(() => { btn.innerHTML = orig; }, 1500);
+            }
+        });
+    }
+
+    async function toggleBitlockerEmpSafe(elementId, eqId, btn) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        if (el.innerText === '••••••••') {
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i>';
+            const plain = await revealPasswordEmp('bitlocker', eqId);
+            if (btn) btn.innerHTML = orig;
+            if (plain !== null) {
+                el.innerText = plain;
+                el.classList.add('text-amber-800');
+            } else {
+                alert('No se pudo descifrar o no está autorizado.');
+            }
+        } else {
+            el.innerText = '••••••••';
+            el.classList.remove('text-amber-800');
         }
     }
 
@@ -1165,17 +1233,17 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         <div class="col-span-2">
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña Local Admin</span>
                             <div class="flex items-center gap-2">
-                                <input type="password" readonly id="${eqPassId}" value="${escapeHtml(eq.eq_pass_plain || '')}" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="${eqPassId}" value="${eq.tiene_password || eq.eq_pass_cifrado ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.id || eq.equipo_id || ''}" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('${eqPassId}','${eqPassIcoId}')" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-solid fa-eye" id="${eqPassIcoId}"></i></button>
-                                <button type="button" onclick="copiarTexto('${escapeHtml(eq.eq_pass_plain || '')}', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
+                                <button type="button" onclick="copiarFieldPassSafe('${eqPassId}', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
                             </div>
                         </div>` : ''}
-                        ${eq.eq_bitlocker_plain ? `
+                        ${eq.tiene_bitlocker || eq.clave_bitlocker ? `
                         <div class="col-span-2 md:col-span-3 pt-2 border-t border-slate-100">
                             <span class="text-[11px] text-slate-400 block font-semibold">Clave BitLocker de Recuperación</span>
                             <div class="flex items-center gap-2 mt-0.5">
-                                <span class="font-mono text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 select-all break-all">${escapeHtml(eq.eq_bitlocker_plain)}</span>
-                                <button type="button" onclick="copiarTexto('${escapeHtml(eq.eq_bitlocker_plain)}', this)" class="text-slate-400 hover:text-amber-600 p-1" title="Copiar BitLocker"><i class="fa-regular fa-copy text-xs"></i></button>
+                                <span id="f360_bit_${idx}" class="font-mono text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 select-all break-all">••••••••</span>
+                                <button type="button" onclick="toggleBitlockerEmpSafe('f360_bit_${idx}', '${eq.id || eq.equipo_id || ''}', this)" class="text-slate-400 hover:text-amber-600 p-1" title="Revelar BitLocker"><i class="fa-regular fa-eye text-xs"></i></button>
                             </div>
                         </div>` : ''}
                     </div>
@@ -1228,8 +1296,11 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
             document.getElementById('f360_m365_lic').innerText = emp.licencia_m365 || 'Licencia Estándar';
             document.getElementById('f360_m365_ciclo').innerText = (emp.m365_ciclo || 'Mensual') + (emp.m365_proximo_pago ? ' · Próximo pago: ' + emp.m365_proximo_pago : '');
             document.getElementById('f360_m365_estado').innerText = emp.m365_estado || 'Activa';
-            document.getElementById('f360_m365_pass').value = emp.m365_pass_plain || '';
-            document.getElementById('f360_m365_pass').type = 'password';
+            const f360Pass = document.getElementById('f360_m365_pass');
+            f360Pass.value = emp.correo_m365 ? '••••••••' : '';
+            f360Pass.dataset.tipo = 'm365';
+            f360Pass.dataset.id = emp.m365_id || emp.id || '';
+            f360Pass.type = 'password';
             document.getElementById('f360_m365_pass_ico').className = 'fa-solid fa-eye text-slate-500';
         } else {
             bloqueM365.classList.add('hidden');
@@ -1241,7 +1312,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         let hasCreds = false;
 
         // Gmail
-        if (emp.correo_gmail || emp.pass_gmail_plain) {
+        if (emp.correo_gmail || emp.tiene_gmail_pass) {
             hasCreds = true;
             containerCreds.innerHTML += `
                 <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl space-y-2">
@@ -1259,9 +1330,9 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         <div>
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña Gmail</span>
                             <div class="flex items-center gap-2">
-                                <input type="password" readonly id="f360_gmail_pass" value="${escapeHtml(emp.pass_gmail_plain || '')}" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="f360_gmail_pass" value="${emp.tiene_gmail_pass || emp.correo_gmail ? '••••••••' : ''}" data-tipo="personal" data-id="${emp.gmail_cred_id || emp.id || ''}" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('f360_gmail_pass','f360_gmail_pass_ico')" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-solid fa-eye" id="f360_gmail_pass_ico"></i></button>
-                                <button type="button" onclick="copiarTexto('${escapeHtml(emp.pass_gmail_plain || '')}', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
+                                <button type="button" onclick="copiarFieldPassSafe('f360_gmail_pass', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
                             </div>
                         </div>
                     </div>
@@ -1296,7 +1367,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         }
 
         // Pass AG
-        if (emp.pass_ag_plain) {
+        if (emp.tiene_ag_pass) {
             hasCreds = true;
             containerCreds.innerHTML += `
                 <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl space-y-2">
@@ -1311,9 +1382,9 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         <div>
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña AG</span>
                             <div class="flex items-center gap-2">
-                                <input type="password" readonly id="f360_ag_pass" value="${escapeHtml(emp.pass_ag_plain || '')}" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="f360_ag_pass" value="••••••••" data-tipo="personal" data-id="${emp.ag_cred_id || emp.id || ''}" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('f360_ag_pass','f360_ag_pass_ico')" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-solid fa-eye" id="f360_ag_pass_ico"></i></button>
-                                <button type="button" onclick="copiarTexto('${escapeHtml(emp.pass_ag_plain || '')}', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
+                                <button type="button" onclick="copiarFieldPassSafe('f360_ag_pass', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
                             </div>
                         </div>
                     </div>

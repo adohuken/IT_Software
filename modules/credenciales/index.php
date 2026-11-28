@@ -39,7 +39,7 @@ $tenants_raw = $db->query("
 ")->fetchAll(PDO::FETCH_ASSOC);
 $tenants = [];
 foreach ($tenants_raw as $t) {
-    $t['pass_plain'] = !empty($t['password_cifrado']) ? Security::decrypt($t['password_cifrado']) : '';
+    $t['tiene_password'] = !empty($t['password_cifrado']);
     $tenants[] = $t;
 }
 
@@ -82,8 +82,8 @@ $cred_equipos_raw = $db->query("
 $cred_equipos = [];
 foreach ($cred_equipos_raw as $ce) {
     $ce['id'] = $ce['ce_id'];
-    $ce['pass_plain'] = !empty($ce['password_cifrado']) ? Security::decrypt($ce['password_cifrado']) : '';
-    $ce['bitlocker_plain'] = !empty($ce['clave_bitlocker']) ? Security::decrypt($ce['clave_bitlocker']) : '';
+    $ce['tiene_password'] = !empty($ce['password_cifrado']);
+    $ce['tiene_bitlocker'] = !empty($ce['clave_bitlocker']);
     $ce['equipos_lista'] = [$ce];
     $cred_equipos[] = $ce;
 }
@@ -91,13 +91,13 @@ foreach ($cred_equipos_raw as $ce) {
 $cred_web_raw = $db->query("SELECT * FROM credenciales_web ORDER BY plataforma")->fetchAll();
 $cred_web = [];
 foreach ($cred_web_raw as $cw) {
-    $cw['pass_plain'] = !empty($cw['password_cifrado']) ? Security::decrypt($cw['password_cifrado']) : '';
+    $cw['tiene_password'] = !empty($cw['password_cifrado']);
     $cred_web[] = $cw;
 }
 
 // Cargar credenciales personales para unificación de datos
 $cred_pers_raw = $db->query("
-    SELECT cp.empleado_id, cp.tipo, cp.usuario, cp.password_cifrado 
+    SELECT cp.id, cp.empleado_id, cp.tipo, cp.usuario, cp.password_cifrado 
     FROM credenciales_personales cp
     JOIN empleados e ON cp.empleado_id = e.id
     WHERE e.estado = 'Activo'
@@ -105,15 +105,7 @@ $cred_pers_raw = $db->query("
 
 $cred_pers_map = [];
 foreach ($cred_pers_raw as $cp) {
-    if (!empty($cp['password_cifrado'])) {
-        try {
-            $cp['password_clear'] = Security::decrypt($cp['password_cifrado']);
-        } catch (Exception $e) {
-            $cp['password_clear'] = '[Error]';
-        }
-    } else {
-        $cp['password_clear'] = '';
-    }
+    $cp['tiene_password'] = !empty($cp['password_cifrado']);
     $cred_pers_map[$cp['empleado_id']][] = $cp;
 }
 
@@ -128,8 +120,7 @@ $cuentas_m365_raw = $db->query("
 
 $cuentas_m365 = [];
 foreach ($cuentas_m365_raw as $m365) {
-    $m365['pass_plain'] = !empty($m365['password_cifrado']) ? Security::decrypt($m365['password_cifrado']) : '';
-
+    $m365['tiene_password'] = !empty($m365['password_cifrado']);
     $cuentas_m365[] = $m365;
 }
 
@@ -302,8 +293,8 @@ $equipos_fichas_raw = $db->query("
 $equipos_fichas_map = [];
 foreach ($equipos_fichas_raw as $ef) {
     if (!empty($ef['empleado_id'])) {
-        $ef['eq_pass_plain'] = !empty($ef['eq_pass_enc']) ? Security::decrypt($ef['eq_pass_enc']) : '';
-        $ef['eq_bitlocker_plain'] = !empty($ef['eq_bitlocker_enc']) ? Security::decrypt($ef['eq_bitlocker_enc']) : '';
+        $ef['tiene_password'] = !empty($ef['eq_pass_enc']);
+        $ef['tiene_bitlocker'] = !empty($ef['eq_bitlocker_enc']);
         $equipos_fichas_map[$ef['empleado_id']][] = $ef;
     }
 }
@@ -337,28 +328,32 @@ $stats_paises = [
 
 foreach ($fichas_raw as $f) {
     $f['credenciales_personales'] = $cred_pers_map[$f['id']] ?? [];
-    $f['m365_pass_plain'] = !empty($f['m365_pass_enc']) ? Security::decrypt($f['m365_pass_enc']) : '';
+    $f['tiene_m365_pass'] = !empty($f['m365_pass_enc']);
     $f['equipos'] = $equipos_fichas_map[$f['id']] ?? [];
 
     // Extraer campos directos de credenciales_personales para búsqueda y visualización rápida
     $f['correo_gmail'] = '';
-    $f['pass_gmail'] = '';
+    $f['gmail_cred_id'] = 0;
     $f['pc_pin'] = '';
+    $f['pc_pin_cred_id'] = 0;
     $f['pass_ag'] = '';
+    $f['pass_ag_cred_id'] = 0;
     $f['correo_corp'] = '';
-    $f['pass_corp'] = '';
+    $f['corp_cred_id'] = 0;
 
     foreach ($f['credenciales_personales'] as $cp) {
         if ($cp['tipo'] === 'Gmail') {
             $f['correo_gmail'] = $cp['usuario'];
-            $f['pass_gmail'] = $cp['password_clear'];
+            $f['gmail_cred_id'] = $cp['id'] ?? 0;
         } elseif ($cp['tipo'] === 'PC PIN') {
-            $f['pc_pin'] = $cp['password_clear'] ?: $cp['usuario'];
+            $f['pc_pin'] = $cp['usuario'];
+            $f['pc_pin_cred_id'] = $cp['id'] ?? 0;
         } elseif ($cp['tipo'] === 'Pass AG') {
-            $f['pass_ag'] = $cp['password_clear'] ?: $cp['usuario'];
+            $f['pass_ag'] = $cp['usuario'];
+            $f['pass_ag_cred_id'] = $cp['id'] ?? 0;
         } elseif ($cp['tipo'] === 'Correo Corporativo') {
             $f['correo_corp'] = $cp['usuario'];
-            $f['pass_corp'] = $cp['password_clear'];
+            $f['corp_cred_id'] = $cp['id'] ?? 0;
         }
     }
 
@@ -706,10 +701,10 @@ foreach ($fichas_raw as $f) {
                                         </span>
                                     </td>
                                     <td class="py-3 px-4" onclick="event.stopPropagation();">
-                                        <?php if (!empty($m365['pass_plain'])): ?>
+                                        <?php if (!empty($m365['password_cifrado']) || !empty($m365['tiene_password'])): ?>
                                             <div class="flex items-center gap-2">
                                                 <span class="password-text text-xs text-slate-400 font-mono"
-                                                    data-password="<?= htmlspecialchars($m365['pass_plain']) ?>">••••••••</span>
+                                                    data-tipo="m365" data-id="<?= (int)$m365['id'] ?>">••••••••</span>
                                                 <button onclick="event.stopPropagation(); togglePasswordInline(this)"
                                                     class="text-slate-400 hover:text-blue-600 text-xs transition p-1"
                                                     title="Revelar Contraseña">
@@ -848,10 +843,10 @@ foreach ($fichas_raw as $f) {
                                     </td>
                                     <!-- Contraseña -->
                                     <td class="py-3 px-4" onclick="event.stopPropagation();">
-                                        <?php if (!empty($tenant['pass_plain'])): ?>
+                                        <?php if (!empty($tenant['password_cifrado']) || !empty($tenant['tiene_password'])): ?>
                                             <div class="flex items-center gap-2">
                                                 <span class="password-text text-xs text-slate-400 font-mono"
-                                                    data-password="<?= htmlspecialchars($tenant['pass_plain']) ?>">••••••••</span>
+                                                    data-tipo="tenant" data-id="<?= (int)$tenant['id'] ?>">••••••••</span>
                                                 <button onclick="event.stopPropagation(); togglePasswordInline(this)"
                                                     class="text-slate-400 hover:text-violet-600 text-xs transition p-1"
                                                     title="Revelar Contraseña">
@@ -975,10 +970,10 @@ foreach ($fichas_raw as $f) {
                                         <?php endif; ?>
                                     </td>
                                     <td class="py-3 px-4" onclick="event.stopPropagation();">
-                                        <?php if (!empty($g['pass_gmail_plain'])): ?>
+                                        <?php if (!empty($g['gmail_cred_id']) || !empty($g['correo_gmail'])): ?>
                                             <div class="flex items-center gap-2">
                                                 <span class="password-text text-xs text-slate-400 font-mono"
-                                                    data-password="<?= htmlspecialchars($g['pass_gmail_plain']) ?>">••••••••</span>
+                                                    data-tipo="personal" data-id="<?= (int)($g['gmail_cred_id'] ?? $g['id']) ?>">••••••••</span>
                                                 <button onclick="event.stopPropagation(); togglePasswordInline(this)"
                                                     class="text-slate-500 hover:text-red-600 text-xs transition"
                                                     title="Revelar Contraseña">
@@ -1813,32 +1808,78 @@ foreach ($fichas_raw as $f) {
         }
     }
 
-    function togglePasswordInline(btn) {
+    async function revealPasswordApi(tipo, id) {
+        if (!tipo || !id) return null;
+        try {
+            const resp = await fetch('../../api/reveal.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tipo: tipo, id: id })
+            });
+            const data = await resp.json();
+            if (data && data.success) {
+                return data.password;
+            }
+            return null;
+        } catch (e) {
+            console.error('Error revelando contraseña:', e);
+            return null;
+        }
+    }
+
+    async function togglePasswordInline(btn) {
         const span = btn.parentElement.querySelector('.password-text');
-        const plainPass = span.getAttribute('data-password');
         const icon = btn.querySelector('i');
+        const tipo = span.getAttribute('data-tipo');
+        const id = span.getAttribute('data-id');
 
         if (span.innerText === '••••••••') {
+            let plainPass = span.getAttribute('data-loaded-pass');
+            if (!plainPass) {
+                const prevClass = icon.className;
+                icon.className = 'fa-solid fa-spinner fa-spin text-slate-400';
+                plainPass = await revealPasswordApi(tipo, id);
+                if (plainPass === null) {
+                    icon.className = prevClass;
+                    alert('No se pudo descifrar o no está autorizado.');
+                    return;
+                }
+                span.setAttribute('data-loaded-pass', plainPass);
+            }
             span.innerText = plainPass;
             span.classList.remove('text-slate-400');
-            span.classList.add('text-cyan-400');
+            span.classList.add('text-cyan-600', 'font-bold');
             icon.className = 'fa-regular fa-eye-slash';
         } else {
             span.innerText = '••••••••';
-            span.classList.remove('text-cyan-400');
+            span.classList.remove('text-cyan-600', 'font-bold');
             span.classList.add('text-slate-400');
             icon.className = 'fa-regular fa-eye';
         }
     }
 
-    function copyPasswordInline(btn) {
+    async function copyPasswordInline(btn) {
         const span = btn.parentElement.querySelector('.password-text');
-        const plainPass = span.getAttribute('data-password');
         const icon = btn.querySelector('i');
+        const tipo = span.getAttribute('data-tipo');
+        const id = span.getAttribute('data-id');
+
+        let plainPass = span.getAttribute('data-loaded-pass');
+        if (!plainPass) {
+            const originalClass = icon.className;
+            icon.className = 'fa-solid fa-spinner fa-spin text-slate-400';
+            plainPass = await revealPasswordApi(tipo, id);
+            icon.className = originalClass;
+            if (plainPass === null) {
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+            span.setAttribute('data-loaded-pass', plainPass);
+        }
 
         navigator.clipboard.writeText(plainPass).then(() => {
             const originalClass = icon.className;
-            icon.className = 'fa-solid fa-check text-emerald-400';
+            icon.className = 'fa-solid fa-check text-emerald-500';
             setTimeout(() => {
                 icon.className = originalClass;
             }, 1200);
@@ -2612,8 +2653,11 @@ foreach ($fichas_raw as $f) {
         document.getElementById('dce_disco').innerText = (eq.disco && eq.disco.trim() !== '') ? eq.disco : '-';
 
         document.getElementById('dce_usr').innerText = (eq.usuario_local && eq.usuario_local.trim() !== '') ? eq.usuario_local : '-';
-        document.getElementById('dce_pass').value = eq.pass_plain || '';
-        document.getElementById('dce_pass').type = 'password';
+        const dcePass = document.getElementById('dce_pass');
+        dcePass.value = eq.tiene_password || eq.password_cifrado ? '••••••••' : '';
+        dcePass.dataset.tipo = 'equipo';
+        dcePass.dataset.id = eq.id || eq.ce_id || eq.equipo_id || '';
+        dcePass.type = 'password';
         document.getElementById('dce_pass_icon').className = 'fa-solid fa-eye';
 
         const isSpecialType = ['impresora', 'control de acceso', 'ap', 'switch', 'servidor'].includes(tipo.toLowerCase());
@@ -2630,9 +2674,12 @@ foreach ($fichas_raw as $f) {
         }
 
         const rowBit = document.getElementById('dce_row_bit');
-        if (eq.bitlocker_plain && eq.bitlocker_plain.trim() !== '') {
+        if (eq.tiene_bitlocker || eq.clave_bitlocker) {
             rowBit.classList.remove('hidden');
-            document.getElementById('dce_bit').innerText = eq.bitlocker_plain;
+            const bitEl = document.getElementById('dce_bit');
+            bitEl.innerText = '••••••••';
+            bitEl.dataset.tipo = 'bitlocker';
+            bitEl.dataset.id = eq.id || eq.ce_id || eq.equipo_id || '';
         } else {
             rowBit.classList.add('hidden');
         }
@@ -2682,8 +2729,11 @@ foreach ($fichas_raw as $f) {
         document.getElementById('dcw_url').innerText = cw.url_acceso || 'Sin URL';
         document.getElementById('dcw_url').href = cw.url_acceso || '#';
         document.getElementById('dcw_usuario_val').innerText = cw.usuario || '';
-        document.getElementById('dcw_pass').value = cw.pass_plain || '';
-        document.getElementById('dcw_pass').type = 'password';
+        const dcwPass = document.getElementById('dcw_pass');
+        dcwPass.value = cw.tiene_password || cw.password_cifrado ? '••••••••' : '';
+        dcwPass.dataset.tipo = 'web';
+        dcwPass.dataset.id = cw.id || '';
+        dcwPass.type = 'password';
         document.getElementById('dcw_pass_icon').className = 'fa-solid fa-eye';
         document.getElementById('dcw_notas').innerText = cw.notas || 'Sin notas adicionales.';
         abrirModal('modal-det-cred-web');
@@ -2697,8 +2747,11 @@ foreach ($fichas_raw as $f) {
         document.getElementById('dm3_cargo').innerText = m3.empleado_cargo || m3.empleado_depto || '-';
         document.getElementById('dm3_est').innerText = m3.estado || 'Activa';
         document.getElementById('dm3_ciclo').innerText = m3.ciclo_facturacion || 'Mensual';
-        document.getElementById('dm3_pass').value = m3.pass_plain || '';
-        document.getElementById('dm3_pass').type = 'password';
+        const dm3Pass = document.getElementById('dm3_pass');
+        dm3Pass.value = m3.tiene_password || m3.password_cifrado ? '••••••••' : '';
+        dm3Pass.dataset.tipo = 'm365';
+        dm3Pass.dataset.id = m3.id || '';
+        dm3Pass.type = 'password';
         document.getElementById('dm3_pass_icon').className = 'fa-solid fa-eye';
         document.getElementById('dm3_f_init').innerText = m3.fecha_inicializacion || '--';
         document.getElementById('dm3_f_pago').innerText = m3.fecha_proximo_pago || '--';
@@ -2986,15 +3039,30 @@ foreach ($fichas_raw as $f) {
         }
     }
 
-    function toggleFieldPass(inputId, iconId) {
+    async function toggleFieldPass(inputId, iconId) {
         const inp = document.getElementById(inputId);
         const ico = document.getElementById(iconId);
+        if (!inp) return;
+
+        if (inp.dataset.tipo && inp.dataset.id && (inp.value === '••••••••' || inp.value === '')) {
+            const prevClass = ico ? ico.className : '';
+            if (ico) ico.className = 'fa-solid fa-spinner fa-spin text-slate-500';
+            const plain = await revealPasswordApi(inp.dataset.tipo, inp.dataset.id);
+            if (plain !== null) {
+                inp.value = plain;
+            } else {
+                if (ico) ico.className = prevClass;
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+        }
+
         if (inp.type === 'password') {
             inp.type = 'text';
-            ico.className = 'fa-solid fa-eye-slash';
+            if (ico) ico.className = 'fa-solid fa-eye-slash text-slate-700';
         } else {
             inp.type = 'password';
-            ico.className = 'fa-solid fa-eye';
+            if (ico) ico.className = 'fa-solid fa-eye text-slate-500';
         }
     }
 
@@ -3005,8 +3073,11 @@ foreach ($fichas_raw as $f) {
 
         // Gmail
         document.getElementById('dg_gmail').innerText = g.correo_gmail || 'Sin Gmail registrado';
-        document.getElementById('dg_pass_gmail').value = g.pass_gmail_plain || '';
-        document.getElementById('dg_pass_gmail').type = 'password';
+        const dgPass = document.getElementById('dg_pass_gmail');
+        dgPass.value = g.correo_gmail ? '••••••••' : '';
+        dgPass.dataset.tipo = 'personal';
+        dgPass.dataset.id = g.gmail_cred_id || g.id || '';
+        dgPass.type = 'password';
         document.getElementById('dg_pass_gmail_icon').className = 'fa-solid fa-eye';
 
         // Correo corporativo
@@ -3014,8 +3085,11 @@ foreach ($fichas_raw as $f) {
         if (g.correo) {
             rowCorrCorp.classList.remove('hidden');
             document.getElementById('dg_correo_corp').innerText = g.correo;
-            document.getElementById('dg_pass_correo').value = g.pass_correo_plain || '';
-            document.getElementById('dg_pass_correo').type = 'password';
+            const dgPassCorp = document.getElementById('dg_pass_correo');
+            dgPassCorp.value = '••••••••';
+            dgPassCorp.dataset.tipo = 'personal';
+            dgPassCorp.dataset.id = g.corp_cred_id || g.id || '';
+            dgPassCorp.type = 'password';
             document.getElementById('dg_pass_correo_icon').className = 'fa-solid fa-eye';
         } else {
             rowCorrCorp.classList.add('hidden');
@@ -3023,8 +3097,11 @@ foreach ($fichas_raw as $f) {
 
         // PC PIN y Pass AG
         document.getElementById('dg_pc_pin').innerText = g.pc_pin || 'N/A';
-        document.getElementById('dg_pass_ag').value = g.pass_ag_plain || '';
-        document.getElementById('dg_pass_ag').type = 'password';
+        const dgPassAg = document.getElementById('dg_pass_ag');
+        dgPassAg.value = g.pass_ag ? '••••••••' : '';
+        dgPassAg.dataset.tipo = 'personal';
+        dgPassAg.dataset.id = g.pass_ag_cred_id || g.id || '';
+        dgPassAg.type = 'password';
         document.getElementById('dg_pass_ag_icon').className = 'fa-solid fa-eye';
 
         abrirModal('modal-det-gmail');
@@ -3108,15 +3185,20 @@ foreach ($fichas_raw as $f) {
                         <div class="col-span-2">
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña Local</span>
                             <div class="flex gap-2">
-                                <input type="password" readonly id="${passId}" value="${escapeHtml(eq.eq_pass_plain || '')}" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="${passId}" value="${eq.tiene_password || eq.eq_pass_enc ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.equipo_id || ''}" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('${passId}','${iconId}')" class="px-2 py-1 rounded bg-slate-200 text-slate-500 hover:text-slate-800 text-xs">
                                     <i class="fa-solid fa-eye" id="${iconId}"></i>
                                 </button>
                             </div>
                         </div>` : ''}
-                        <div class="col-span-3 ${isBitlocker ? '' : 'hidden'}">
+                        <div class="col-span-3 ${isBitlocker || eq.tiene_bitlocker ? '' : 'hidden'}">
                             <span class="text-[11px] text-slate-400 block font-semibold">Clave BitLocker</span>
-                            <span class="font-mono font-bold text-slate-800 text-xs select-all bg-slate-100 px-2 py-1 rounded mt-0.5 inline-block">${escapeHtml(eq.eq_bitlocker_plain || '')}</span>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span id="fc_bit_${index}" class="font-mono font-bold text-slate-800 text-xs select-all bg-slate-100 px-2 py-1 rounded inline-block" data-tipo="bitlocker" data-id="${eq.equipo_id || ''}">••••••••</span>
+                                <button type="button" onclick="toggleBitlockerText('fc_bit_${index}')" class="text-slate-500 hover:text-slate-800 text-xs px-2 py-1 rounded bg-slate-200">
+                                    <i class="fa-solid fa-eye"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -3170,8 +3252,11 @@ foreach ($fichas_raw as $f) {
             document.getElementById('fc_m365_lic').innerText = f.licencia_tipo || '--';
             document.getElementById('fc_m365_ciclo').innerText = (f.ciclo_facturacion || '--') + ' · Próximo pago: ' + (f.fecha_proximo_pago || '--');
             document.getElementById('fc_m365_estado').innerText = f.m365_estado || '';
-            document.getElementById('fc_m365_pass').value = f.m365_pass_plain || '';
-            document.getElementById('fc_m365_pass').type = 'password';
+            const fcPass = document.getElementById('fc_m365_pass');
+            fcPass.value = f.m365_correo ? '••••••••' : '';
+            fcPass.dataset.tipo = 'm365';
+            fcPass.dataset.id = f.m365_id || '';
+            fcPass.type = 'password';
             document.getElementById('fc_m365_pass_ico').className = 'fa-solid fa-eye';
         } else {
             bloqueM365.classList.add('hidden');
@@ -3204,7 +3289,7 @@ foreach ($fichas_raw as $f) {
                             <div>
                                 <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña / PIN</span>
                                 <div class="flex items-center gap-2">
-                                    <input type="password" readonly id="${passId}" value="${cred.password_clear || ''}" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono w-full text-slate-800">
+                                    <input type="password" readonly id="${passId}" value="${cred.tiene_password || cred.password_cifrado ? '••••••••' : ''}" data-tipo="personal" data-id="${cred.id || ''}" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono w-full text-slate-800">
                                     <button type="button" onclick="toggleFieldPass('${passId}', '${passIconId}')" class="text-slate-500 hover:text-slate-800 text-xs px-2 py-1.5 rounded bg-slate-200 whitespace-nowrap">
                                         <i class="fa-solid fa-eye" id="${passIconId}"></i>
                                     </button>
@@ -3223,6 +3308,25 @@ foreach ($fichas_raw as $f) {
         }
 
         abrirModal('modal-ficha-consolidada');
+    }
+
+    async function toggleBitlockerText(elementId) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        if (el.innerText === '••••••••') {
+            const tipo = el.dataset.tipo || 'bitlocker';
+            const id = el.dataset.id;
+            const plain = await revealPasswordApi(tipo, id);
+            if (plain !== null) {
+                el.innerText = plain;
+                el.classList.add('text-indigo-600');
+            } else {
+                alert('No se pudo descifrar o no está autorizado.');
+            }
+        } else {
+            el.innerText = '••••••••';
+            el.classList.remove('text-indigo-600');
+        }
     }
 
     function toggleOtroTipo(select, containerId) {

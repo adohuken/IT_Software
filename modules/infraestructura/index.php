@@ -37,7 +37,7 @@ try {
     
     $dispositivos = [];
     foreach ($dispositivos_raw as $dev) {
-        $dev['pass_plain'] = !empty($dev['password_cifrado']) ? Security::decrypt($dev['password_cifrado']) : '';
+        $dev['tiene_password'] = !empty($dev['password_cifrado']);
         $dispositivos[] = $dev;
     }
 } catch (Exception $e) {
@@ -59,7 +59,7 @@ try {
     
     $cred_web = [];
     foreach ($cred_web_raw as $cw) {
-        $cw['pass_plain'] = !empty($cw['password_cifrado']) ? Security::decrypt($cw['password_cifrado']) : '';
+        $cw['tiene_password'] = !empty($cw['password_cifrado']);
         $cred_web[] = $cw;
     }
 } catch (Exception $e) {
@@ -131,7 +131,7 @@ try {
     $wifi_corporativas = 0;
     $wifi_invitados = 0;
     foreach ($redes_wifi_raw as $rw) {
-        $rw['pass_plain'] = !empty($rw['password_cifrado']) ? Security::decrypt($rw['password_cifrado']) : '';
+        $rw['tiene_password'] = !empty($rw['password_cifrado']);
         $redes_wifi[] = $rw;
         if (!empty($rw['sucursal_id'])) {
             $wifi_sedes_cubiertas[$rw['sucursal_id']] = true;
@@ -604,15 +604,15 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                     <!-- Credenciales Admin -->
                                     <td class="py-3.5 px-4">
-                                        <?php if (!empty($d['usuario_admin']) || !empty($d['pass_plain'])): ?>
+                                        <?php if (!empty($d['usuario_admin']) || !empty($d['tiene_password']) || !empty($d['password_cifrado'])): ?>
                                             <div class="text-[11px] space-y-0.5">
                                                 <p><span class="text-slate-400">User:</span> <strong class="text-slate-700"><?= htmlspecialchars($d['usuario_admin']) ?></strong></p>
-                                                <?php if (!empty($d['pass_plain'])): ?>
+                                                <?php if (!empty($d['tiene_password']) || !empty($d['password_cifrado'])): ?>
                                                     <div class="flex items-center gap-1">
                                                         <span class="text-slate-400">Pass:</span>
-                                                        <span id="pass_dev_<?= $d['id'] ?>" class="font-mono text-slate-800 font-bold hidden"><?= htmlspecialchars($d['pass_plain']) ?></span>
+                                                        <span id="pass_dev_<?= $d['id'] ?>" class="font-mono text-slate-800 font-bold hidden" data-tipo="infraestructura" data-id="<?= (int)$d['id'] ?>">••••••••</span>
                                                         <span id="pass_mask_<?= $d['id'] ?>" class="font-mono text-slate-400">••••••••</span>
-                                                        <button onclick="togglePass('pass_dev_<?= $d['id'] ?>', 'pass_mask_<?= $d['id'] ?>')" class="text-slate-400 hover:text-blue-600 text-[10px] ml-1">
+                                                        <button type="button" onclick="togglePassInfra('pass_dev_<?= $d['id'] ?>', 'pass_mask_<?= $d['id'] ?>', 'infraestructura', <?= (int)$d['id'] ?>, this)" class="text-slate-400 hover:text-blue-600 text-[10px] ml-1">
                                                             <i class="fa-solid fa-eye"></i>
                                                         </button>
                                                     </div>
@@ -924,16 +924,16 @@ require_once __DIR__ . '/../../includes/header.php';
                                         </div>
                                     </td>
 
-                                    <!-- Contraseña Cifrada AES-256 -->
+                                    <!-- Contraseña Cifrada -->
                                     <td class="py-3.5 px-4">
                                         <div class="inline-flex items-center gap-2 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200/90 shadow-2xs">
-                                            <span id="pass_cw_<?= $cw['id'] ?>" class="font-mono font-bold text-slate-900 hidden"><?= htmlspecialchars($cw['pass_plain']) ?></span>
+                                            <span id="pass_cw_<?= $cw['id'] ?>" class="font-mono font-bold text-slate-900 hidden" data-tipo="web" data-id="<?= (int)$cw['id'] ?>">••••••••••••</span>
                                             <span id="pass_cw_mask_<?= $cw['id'] ?>" class="font-mono text-slate-400 text-xs tracking-wider">••••••••••••</span>
                                             <div class="flex items-center gap-1 pl-1 border-l border-slate-200">
-                                                <button type="button" onclick="togglePass('pass_cw_<?= $cw['id'] ?>', 'pass_cw_mask_<?= $cw['id'] ?>')" class="p-1 rounded-md text-slate-400 hover:text-cyan-600 hover:bg-slate-200/50 transition text-xs" title="Mostrar / Ocultar">
+                                                <button type="button" onclick="togglePassInfra('pass_cw_<?= $cw['id'] ?>', 'pass_cw_mask_<?= $cw['id'] ?>', 'web', <?= (int)$cw['id'] ?>, this)" class="p-1 rounded-md text-slate-400 hover:text-cyan-600 hover:bg-slate-200/50 transition text-xs" title="Mostrar / Ocultar">
                                                     <i class="fa-solid fa-eye"></i>
                                                 </button>
-                                                <button type="button" onclick="copiarAlPortapapeles('<?= htmlspecialchars($cw['pass_plain']) ?>', this)" class="p-1 rounded-md text-slate-400 hover:text-cyan-600 hover:bg-slate-200/50 transition text-xs" title="Copiar Contraseña">
+                                                <button type="button" onclick="copiarPassInfra('web', <?= (int)$cw['id'] ?>, this)" class="p-1 rounded-md text-slate-400 hover:text-cyan-600 hover:bg-slate-200/50 transition text-xs" title="Copiar Contraseña">
                                                     <i class="fa-regular fa-copy"></i>
                                                 </button>
                                             </div>
@@ -1502,12 +1502,12 @@ require_once __DIR__ . '/../../includes/header.php';
                                 <td class="p-3.5 font-mono">
                                     <div class="inline-flex items-center gap-1.5 bg-slate-100/90 border border-slate-200 px-2.5 py-1 rounded-xl shadow-2xs">
                                         <span id="pass_masked_<?= $rw['id'] ?>" class="text-slate-600 font-bold select-all tracking-wider text-xs">••••••••••••</span>
-                                        <span id="pass_plain_<?= $rw['id'] ?>" class="text-indigo-900 font-bold select-all tracking-normal text-xs hidden"><?= htmlspecialchars($rw['pass_plain']) ?></span>
+                                        <span id="pass_plain_<?= $rw['id'] ?>" class="text-indigo-900 font-bold select-all tracking-normal text-xs hidden" data-tipo="wifi" data-id="<?= (int)$rw['id'] ?>">••••••••••••</span>
                                         
                                         <div class="flex items-center gap-1 border-l border-slate-200 pl-1.5 ml-1">
                                             <!-- Ver / Ocultar Contraseña -->
                                             <button type="button" 
-                                                    onclick="toggleWifiPass(<?= $rw['id'] ?>)" 
+                                                    onclick="toggleWifiPassSafe(<?= (int)$rw['id'] ?>, this)" 
                                                     id="btn_eye_<?= $rw['id'] ?>"
                                                     class="text-slate-400 hover:text-slate-700 p-1 rounded-md transition" 
                                                     title="Mostrar / Ocultar Contraseña">
@@ -1516,7 +1516,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             
                                             <!-- Copiar Contraseña -->
                                             <button type="button" 
-                                                    onclick="copiarPassWifi('<?= addslashes($rw['pass_plain']) ?>', this)" 
+                                                    onclick="copiarWifiPassSafe(<?= (int)$rw['id'] ?>, this)" 
                                                     class="text-slate-400 hover:text-indigo-600 p-1 rounded-md transition" 
                                                     title="Copiar Contraseña">
                                                 <i class="fa-regular fa-copy text-xs"></i>
@@ -2632,13 +2632,91 @@ function cerrarModalWifi() {
     document.getElementById('modalWifi').classList.add('hidden');
 }
 
-function toggleWifiPass(id) {
+async function revealPasswordInfra(tipo, id) {
+    if (!tipo || !id) return null;
+    try {
+        const resp = await fetch('../../api/reveal.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tipo: tipo, id: id })
+        });
+        const data = await resp.json();
+        if (data && data.success) {
+            return data.password;
+        }
+        return null;
+    } catch (e) {
+        console.error('Error revelando contraseña:', e);
+        return null;
+    }
+}
+
+async function togglePassInfra(plainId, maskId, tipo, id, btn) {
+    const plain = document.getElementById(plainId);
+    const mask = document.getElementById(maskId);
+    if (!plain || !mask) return;
+
+    if (plain.classList.contains('hidden')) {
+        let textVal = plain.dataset.loadedPass;
+        if (!textVal) {
+            const icon = btn.querySelector('i');
+            const prevClass = icon ? icon.className : '';
+            if (icon) icon.className = 'fa-solid fa-spinner fa-spin text-cyan-600';
+            textVal = await revealPasswordInfra(tipo, id);
+            if (icon) icon.className = prevClass;
+            if (textVal === null) {
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+            plain.dataset.loadedPass = textVal;
+        }
+        plain.innerText = textVal;
+        plain.classList.remove('hidden');
+        mask.classList.add('hidden');
+        if (btn.querySelector('i')) btn.querySelector('i').className = 'fa-solid fa-eye-slash text-cyan-600';
+    } else {
+        plain.classList.add('hidden');
+        mask.classList.remove('hidden');
+        if (btn.querySelector('i')) btn.querySelector('i').className = 'fa-solid fa-eye';
+    }
+}
+
+async function copiarPassInfra(tipo, id, btn) {
+    const icon = btn.querySelector('i');
+    const originalClass = icon ? icon.className : '';
+    if (icon) icon.className = 'fa-solid fa-spinner fa-spin text-slate-400';
+    const plain = await revealPasswordInfra(tipo, id);
+    if (icon) icon.className = originalClass;
+    if (plain === null) {
+        alert('No se pudo descifrar o no está autorizado.');
+        return;
+    }
+    navigator.clipboard.writeText(plain).then(() => {
+        if (icon) {
+            icon.className = 'fa-solid fa-check text-emerald-600';
+            setTimeout(() => { icon.className = originalClass; }, 1500);
+        }
+    });
+}
+
+async function toggleWifiPassSafe(id, btn) {
     const masked = document.getElementById('pass_masked_' + id);
     const plain = document.getElementById('pass_plain_' + id);
-    const btn = document.getElementById('btn_eye_' + id);
     if (!masked || !plain || !btn) return;
 
     if (plain.classList.contains('hidden')) {
+        let textVal = plain.dataset.loadedPass;
+        if (!textVal) {
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs text-indigo-600"></i>';
+            textVal = await revealPasswordInfra('wifi', id);
+            if (textVal === null) {
+                btn.innerHTML = '<i class="fa-regular fa-eye text-xs"></i>';
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+            plain.dataset.loadedPass = textVal;
+        }
+        plain.innerText = textVal;
         plain.classList.remove('hidden');
         masked.classList.add('hidden');
         btn.innerHTML = '<i class="fa-regular fa-eye-slash text-xs text-indigo-600"></i>';
@@ -2649,14 +2727,18 @@ function toggleWifiPass(id) {
     }
 }
 
-function copiarPassWifi(pass, btn) {
-    if (!pass) return;
-    navigator.clipboard.writeText(pass).then(() => {
-        const originalIcon = btn.innerHTML;
+async function copiarWifiPassSafe(id, btn) {
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs text-slate-400"></i>';
+    const plain = await revealPasswordInfra('wifi', id);
+    btn.innerHTML = originalHtml;
+    if (plain === null) {
+        alert('No se pudo descifrar o no está autorizado.');
+        return;
+    }
+    navigator.clipboard.writeText(plain).then(() => {
         btn.innerHTML = '<i class="fa-solid fa-check text-xs text-emerald-600"></i>';
-        setTimeout(() => {
-            btn.innerHTML = originalIcon;
-        }, 1500);
+        setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
     });
 }
 

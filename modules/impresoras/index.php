@@ -43,7 +43,7 @@ $total_operativas = 0;
 $sedes_cubiertas = [];
 
 foreach ($impresoras_raw as $imp) {
-    $imp['pass_plain'] = !empty($imp['password_cifrado']) ? Security::decrypt($imp['password_cifrado']) : '';
+    $imp['tiene_password'] = !empty($imp['password_cifrado']);
     $impresoras[] = $imp;
 
     if (!empty($imp['ip_direccion'])) {
@@ -355,7 +355,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                             <!-- Usuario & Contraseña Admin (Opcionales) -->
                             <td class="p-3.5">
-                                <?php if (!empty($imp['usuario_admin']) || !empty($imp['pass_plain'])): ?>
+                                <?php if (!empty($imp['usuario_admin']) || !empty($imp['tiene_password']) || !empty($imp['password_cifrado'])): ?>
                                     <div class="space-y-1">
                                         <?php if (!empty($imp['usuario_admin'])): ?>
                                             <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
@@ -367,14 +367,14 @@ require_once __DIR__ . '/../../includes/header.php';
                                             </div>
                                         <?php endif; ?>
 
-                                        <?php if (!empty($imp['pass_plain'])): ?>
+                                        <?php if (!empty($imp['tiene_password']) || !empty($imp['password_cifrado'])): ?>
                                             <div class="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg text-xs">
                                                 <span id="imp_pass_masked_<?= $imp['id'] ?>" class="font-mono font-bold text-slate-600">••••••••</span>
-                                                <span id="imp_pass_plain_<?= $imp['id'] ?>" class="font-mono font-bold text-indigo-900 hidden"><?= htmlspecialchars($imp['pass_plain']) ?></span>
-                                                <button type="button" onclick="togglePassImp(<?= $imp['id'] ?>)" id="btn_eye_imp_<?= $imp['id'] ?>" class="text-slate-400 hover:text-slate-700 p-0.5" title="Mostrar/Ocultar">
+                                                <span id="imp_pass_plain_<?= $imp['id'] ?>" class="font-mono font-bold text-indigo-900 hidden" data-tipo="impresora" data-id="<?= (int)$imp['id'] ?>">••••••••</span>
+                                                <button type="button" onclick="togglePassImpSafe(<?= (int)$imp['id'] ?>, this)" id="btn_eye_imp_<?= $imp['id'] ?>" class="text-slate-400 hover:text-slate-700 p-0.5" title="Mostrar/Ocultar">
                                                     <i class="fa-regular fa-eye text-xs"></i>
                                                 </button>
-                                                <button type="button" onclick="copiarTexto('<?= addslashes($imp['pass_plain']) ?>', this)" class="text-slate-400 hover:text-indigo-600 p-0.5" title="Copiar Clave">
+                                                <button type="button" onclick="copiarPassImpSafe(<?= (int)$imp['id'] ?>, this)" class="text-slate-400 hover:text-indigo-600 p-0.5" title="Copiar Clave">
                                                     <i class="fa-regular fa-copy text-xs"></i>
                                                 </button>
                                             </div>
@@ -630,13 +630,43 @@ function cerrarModalImpresora() {
     document.getElementById('modalImpresora').classList.add('hidden');
 }
 
-function togglePassImp(id) {
+async function revealPasswordImpresora(id) {
+    if (!id) return null;
+    try {
+        const resp = await fetch('../../api/reveal.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tipo: 'impresora', id: id })
+        });
+        const data = await resp.json();
+        if (data && data.success) {
+            return data.password;
+        }
+        return null;
+    } catch (e) {
+        console.error('Error revelando contraseña impresora:', e);
+        return null;
+    }
+}
+
+async function togglePassImpSafe(id, btn) {
     const masked = document.getElementById('imp_pass_masked_' + id);
     const plain = document.getElementById('imp_pass_plain_' + id);
-    const btn = document.getElementById('btn_eye_imp_' + id);
     if (!masked || !plain || !btn) return;
 
     if (plain.classList.contains('hidden')) {
+        let textVal = plain.dataset.loadedPass;
+        if (!textVal) {
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs text-indigo-600"></i>';
+            textVal = await revealPasswordImpresora(id);
+            if (textVal === null) {
+                btn.innerHTML = '<i class="fa-regular fa-eye text-xs"></i>';
+                alert('No se pudo descifrar o no está autorizado.');
+                return;
+            }
+            plain.dataset.loadedPass = textVal;
+        }
+        plain.innerText = textVal;
         plain.classList.remove('hidden');
         masked.classList.add('hidden');
         btn.innerHTML = '<i class="fa-regular fa-eye-slash text-xs text-indigo-600"></i>';
@@ -645,6 +675,21 @@ function togglePassImp(id) {
         masked.classList.remove('hidden');
         btn.innerHTML = '<i class="fa-regular fa-eye text-xs"></i>';
     }
+}
+
+async function copiarPassImpSafe(id, btn) {
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs text-slate-400"></i>';
+    const plain = await revealPasswordImpresora(id);
+    btn.innerHTML = originalHtml;
+    if (plain === null) {
+        alert('No se pudo descifrar o no está autorizado.');
+        return;
+    }
+    navigator.clipboard.writeText(plain).then(() => {
+        btn.innerHTML = '<i class="fa-solid fa-check text-xs text-emerald-600"></i>';
+        setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
+    });
 }
 
 function togglePassInput(inputId, btn) {

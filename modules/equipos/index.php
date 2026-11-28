@@ -114,10 +114,10 @@ $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $equipos_raw = $stmt->fetchAll();
 
-// Descifrar PIN de seguridad de equipo asignado para vista rápida en modal
+// Verificar existencia de PIN de seguridad de equipo asignado para vista en modal
 $equipos = [];
 foreach ($equipos_raw as $eq) {
-    $eq['pc_pin_clear'] = !empty($eq['pc_pin_cifrado']) ? Security::decrypt($eq['pc_pin_cifrado']) : '';
+    $eq['tiene_pin'] = !empty($eq['pc_pin_cifrado']);
     $equipos[] = $eq;
 }
 
@@ -1189,7 +1189,8 @@ if ($ver_historial_id > 0) {
         // PIN de Seguridad / Azure AD
         const pinInput = document.getElementById('det_pin_pc');
         if (pinInput) {
-            pinInput.value = eq.pc_pin_clear || '';
+            pinInput.value = (eq.tiene_pin || eq.pc_pin_cifrado) ? '••••••••' : '';
+            pinInput.dataset.equipoId = eq.id || '';
             pinInput.type = 'password';
             const icon = document.getElementById('det_pin_icon');
             if (icon) icon.className = 'fa-solid fa-eye';
@@ -1213,11 +1214,34 @@ if ($ver_historial_id > 0) {
         abrirModal('modal-detalle-equipo');
     }
 
-    function toggleDetPin() {
+    async function toggleDetPin() {
         const input = document.getElementById('det_pin_pc');
         const icon = document.getElementById('det_pin_icon');
         if (!input) return;
+
         if (input.type === 'password') {
+            if (input.dataset.equipoId && (input.value === '••••••••' || !input.value)) {
+                if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+                try {
+                    const resp = await fetch('../../api/reveal.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ tipo: 'equipo', id: input.dataset.equipoId })
+                    });
+                    const data = await resp.json();
+                    if (data && data.success) {
+                        input.value = data.password;
+                    } else {
+                        if (icon) icon.className = 'fa-solid fa-eye';
+                        alert('No se pudo descifrar o no está autorizado.');
+                        return;
+                    }
+                } catch (e) {
+                    if (icon) icon.className = 'fa-solid fa-eye';
+                    console.error('Error al revelar PIN:', e);
+                    return;
+                }
+            }
             input.type = 'text';
             if (icon) icon.className = 'fa-solid fa-eye-slash';
         } else {

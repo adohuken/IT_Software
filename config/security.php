@@ -1,73 +1,116 @@
 <?php
 /**
  * Utilidades de Seguridad y Cifrado Reversible
- * Implementa cifrado AES-256-CBC con vector de inicialización (IV) dinámico
+ * Implementa cifrado autenticado moderno con Sodium (crypto_secretbox / XSalsa20-Poly1305)
+ * con fallback retrocompatible a AES-256-CBC para datos pre-migración.
  */
 
 class Security {
-    // Clave de cifrado simétrico de 256 bits (Hexadecimal de 64 caracteres)
-    // ADVERTENCIA: En un entorno de producción real, esta clave debe almacenarse en variables de entorno o fuera del directorio público.
+    // Clave de cifrado simétrico de 256 bits (Hexadecimal de 64 caracteres = 32 bytes)
     private static $encryption_key = 'b23a9d9431ec5e963bc1843ad8ea607f2df47bfd62054c30c8da26e2e5e1a3d9';
 
     /**
-     * Cifra una cadena de texto de forma segura usando AES-256-CBC
-     * 
-     * @param string $data El texto plano a cifrar (ej. contraseña)
-     * @return string La cadena cifrada en formato Base64 lista para guardarse en la DB
+     * Obtiene la clave binaria de 32 bytes para Sodium / AES
      */
-    public static function encrypt($data) {
+    private static function getKey(): string {
+        $hex = self::$encryption_key;
+        return hex2bin(substr($hex, 0, 64));
+    }
+
+    /**
+     * Cifra una cadena de texto de forma segura usando Sodium (crypto_secretbox)
+     * Formato devuelto: sod:<base64(nonce_24b + ciphertext)>
+     * 
+     * @param string|null $data El texto plano a cifrar
+     * @return string La cadena cifrada lista para guardarse en la DB
+     */
+    public static function encrypt($data): string {
         if ($data === null || $data === '') {
             return '';
         }
 
-        $method = 'aes-256-cbc';
-        $key = hex2bin(self::$encryption_key);
-        
-        // Determinar longitud del IV necesario y generar uno aleatorio
-        $iv_length = openssl_cipher_iv_length($method);
-        $iv = openssl_random_pseudo_bytes($iv_length);
-        
-        // Cifrar los datos
-        $encrypted = openssl_encrypt($data, $method, $key, OPENSSL_RAW_DATA, $iv);
-        
-        // Concatenar el IV (binario) al inicio del texto cifrado y codificar todo en Base64
-        // Esto permite guardar el IV junto con los datos sin tener una columna separada.
-        return base64_encode($iv . $encrypted);
+        try {
+            $key = self::getKey();
+            $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+            $ciphertext = sodium_crypto_secretbox((string)$data, $nonce, $key);
+            
+            return 'sod:' . base64_encode($nonce . $ciphertext);
+        } catch (Throwable $e) {
+            error_log("Security::encrypt error: " . $e->getMessage());
+            return '';
+        }
     }
 
     /**
-     * Descifra una cadena codificada en Base64 que contiene los datos cifrados y el IV
+     * Descifra una cadena cifrada. Soporta:
+     * 1. Formato Sodium prefijado 'sod:<base64>'
+     * 2. Formato antiguo AES-256-CBC '<base64>' (fallback retrocompatible)
      * 
-     * @param string $encryptedData El bloque Base64 recuperado de la DB
-     * @return string El texto descifrado en texto plano
+     * @param string|null $encryptedData El bloque cifrado recuperado de la DB
+     * @return string El texto en texto plano
      */
-    public static function decrypt($encryptedData) {
+    public static function decrypt($encryptedData): string {
         if (empty($encryptedData)) {
             return '';
         }
 
-        $method = 'aes-256-cbc';
-        $key = hex2bin(self::$encryption_key);
-        
-        // Decodificar Base64
-        $raw_data = base64_decode($encryptedData);
-        
-        $iv_length = openssl_cipher_iv_length($method);
-        
-        // Validar tamaño mínimo de los datos decodificados (deben ser mayores al IV)
-        if (strlen($raw_data) <= $iv_length) {
+        $key = self::getKey();
+
+        // 1. Caso formato Sodium con prefijo 'sod:'
+        if (str_starts_with($encryptedData, 'sod:')) {
+            try {
+                $payload = base64_decode(substr($encryptedData, 4), true);
+                if ($payload === false || strlen($payload) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+                    return '';
+                }
+
+                $nonce = substr($payload, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+                $ciphertext = substr($payload, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+
+                $plain = sodium_crypto_secretbox_open($ciphertext, $nonce, $key);
+                return $plain !== false ? $plain : '';
+            } catch (Throwable $e) {
+                error_log("Security::decrypt (sodium) error: " . $e->getMessage());
+                return '';
+            }
+        }
+
+        // 2. Intentar decodificar Base64 general
+        $rawData = base64_decode($encryptedData, true);
+        if ($rawData === false) {
             return '';
         }
-        
-        // Extraer el IV del inicio
-        $iv = substr($raw_data, 0, $iv_length);
-        
-        // Extraer el texto cifrado
-        $encrypted = substr($raw_data, $iv_length);
-        
-        // Descifrar
-        $decrypted = openssl_decrypt($encrypted, $method, $key, OPENSSL_RAW_DATA, $iv);
-        
-        return $decrypted !== false ? $decrypted : '';
+
+        // 2a. Probar si es Sodium sin prefijo (nonce 24 bytes + al menos 16 bytes MAC)
+        if (strlen($rawData) >= (SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + 16)) {
+            try {
+                $nonce = substr($rawData, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+                $ciphertext = substr($rawData, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+                $plainSodium = @sodium_crypto_secretbox_open($ciphertext, $nonce, $key);
+                if ($plainSodium !== false) {
+                    return $plainSodium;
+                }
+            } catch (Throwable) {
+                // Continuar a fallback AES
+            }
+        }
+
+        // 2b. Fallback a AES-256-CBC clásico
+        try {
+            $method = 'aes-256-cbc';
+            $ivLength = openssl_cipher_iv_length($method);
+            if (strlen($rawData) > $ivLength) {
+                $iv = substr($rawData, 0, $ivLength);
+                $encrypted = substr($rawData, $ivLength);
+                $decrypted = openssl_decrypt($encrypted, $method, $key, OPENSSL_RAW_DATA, $iv);
+                if ($decrypted !== false) {
+                    return $decrypted;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log("Security::decrypt (aes-fallback) error: " . $e->getMessage());
+        }
+
+        return '';
     }
 }
