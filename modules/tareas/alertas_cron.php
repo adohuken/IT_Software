@@ -157,8 +157,8 @@ try {
     </body>
     </html>';
 
-    // 4. Guardar copia local del log en assets/alertas_log.html para depuración inmediata
-    $log_dir = __DIR__ . '/../../assets';
+    // 4. Guardar copia local del log en storage/logs/alertas_log.html para depuración inmediata
+    $log_dir = __DIR__ . '/../../storage/logs';
     if (!is_dir($log_dir)) {
         mkdir($log_dir, 0777, true);
     }
@@ -258,7 +258,7 @@ try {
 
             <!-- Botones de Acción -->
             <div class="flex gap-4">
-                <a href="../../assets/alertas_log.html" target="_blank" class="flex-1 py-3 text-center rounded-xl bg-cyan-500 hover:bg-cyan-600 text-black font-bold text-sm tracking-wide transition shadow-lg shadow-cyan-500/15">
+                <a href="../../storage/logs/alertas_log.html" target="_blank" class="flex-1 py-3 text-center rounded-xl bg-cyan-500 hover:bg-cyan-600 text-black font-bold text-sm tracking-wide transition shadow-lg shadow-cyan-500/15">
                     Ver Correo Generado (Pre-visualizar)
                 </a>
                 <button onclick="window.close();" class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-800 font-semibold text-sm transition border border-slate-200">

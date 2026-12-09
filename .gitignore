@@ -6,8 +6,14 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Archivos temporales o backups
+# Entorno y secretos
+.env
+
+# Archivos temporales, scripts locales y respaldos
 *.bak
 *.swp
+*.xlsx
+*.xls
 scratch/
-
+storage/logs/*.html
+storage/logs/*.log

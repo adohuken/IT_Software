@@ -28,8 +28,15 @@ jobs:
             **/.github/**
             **/node_modules/**
             database/**
+            docs/**
+            scratch/**
+            storage/logs/*.html
             sql/**
             *.txt
             *.md
+            *.xlsx
+            *.xls
+            *.sql
+            *.bak
             fix_deployment_db.sql
 
