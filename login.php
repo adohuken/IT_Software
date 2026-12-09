@@ -4,7 +4,7 @@
  * Gestiona el acceso al panel mediante verificación hash (bcrypt)
  */
 
-session_start();
+require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/config/conexion.php';
 
 $sys_config_file = __DIR__ . '/config/system_config.php';
@@ -15,41 +15,51 @@ if (file_exists($sys_config_file)) {
 }
 
 // Redireccionar al dashboard si la sesión ya está activa
-if (isset($_SESSION['user_id'])) {
+if (is_logged_in()) {
     header('Location: index.php');
     exit;
 }
 
 $error = '';
+$ipCliente = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    if (empty($email) || empty($password)) {
-        $error = 'Por favor, completa todos los campos.';
-    } else {
-        try {
-            $db = Database::getConexion();
+    try {
+        $db = Database::getConexion();
+
+        // 1. Verificar Anti-Fuerza Bruta (Rate Limit por IP: máx 5 intentos en 15 min)
+        if (check_login_rate_limit($db, $ipCliente)) {
+            http_response_code(429);
+            $error = 'Demasiados intentos fallidos. Por favor espera 15 minutos antes de volver a intentar.';
+        } elseif (!csrf_verify()) {
+            http_response_code(403);
+            $error = 'Token de seguridad CSRF inválido o expirado. Por favor, recarga la página.';
+        } elseif (empty($email) || empty($password)) {
+            $error = 'Por favor, completa todos los campos.';
+        } else {
             $stmt = $db->prepare("SELECT * FROM equipo_it WHERE email = ? LIMIT 1");
             $stmt->execute([$email]);
             $user = $stmt->fetch();
 
             if ($user && $user['estado'] === 'Activo' && password_verify($password, $user['password_hash'])) {
-                // Autenticación correcta: Inicializar variables de sesión
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['user_nombre'] = $user['nombre'];
-                $_SESSION['user_email'] = $user['email'];
-                $_SESSION['user_rol'] = $user['rol'];
+                // Autenticación correcta: limpiar intentos fallidos y regenerar sesión
+                clear_login_failures($db, $ipCliente);
+                login_user($user);
 
                 header('Location: index.php');
                 exit;
             } else {
+                // Registro de intento fallido
+                record_login_failure($db, $ipCliente, $email);
                 $error = 'Credenciales incorrectas o usuario inactivo.';
             }
-        } catch (Exception $e) {
-            $error = 'Error en el sistema de autenticación: ' . $e->getMessage();
         }
+    } catch (Throwable $e) {
+        error_log("Error en login.php: " . $e->getMessage());
+        $error = 'Ocurrió un error inesperado al procesar el acceso. Por favor intenta de nuevo.';
     }
 }
 ?>
@@ -179,6 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
 
                 <form autocomplete="off" action="login.php" method="POST" class="space-y-5 mt-6">
+                    <?= csrf_field() ?>
                     <!-- Campo de Email -->
                     <div class="space-y-2">
                         <label for="email" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Correo Electrónico</label>

@@ -2635,10 +2635,14 @@ function cerrarModalWifi() {
 async function revealPasswordInfra(tipo, id) {
     if (!tipo || !id) return null;
     try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const resp = await fetch('../../api/reveal.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tipo: tipo, id: id })
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({ tipo: tipo, id: id, csrf_token: csrfToken })
         });
         const data = await resp.json();
         if (data && data.success) {

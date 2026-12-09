@@ -4,10 +4,8 @@
  * Carga Tailwind CSS, FontAwesome, Outfit Font y Estilos Personalizados
  */
 
-// Iniciar sesión si no está iniciada
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// Cargar módulo de seguridad y autenticación (sesiones seguras y CSRF)
+require_once __DIR__ . '/../config/auth.php';
 
 // Cargar la configuración de conexión y constantes
 require_once __DIR__ . '/../config/conexion.php';
@@ -210,6 +208,7 @@ if (isset($_SESSION['user_nombre'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= csrf_token() ?>">
     <title><?= htmlspecialchars($topbar_title) ?> - <?= htmlspecialchars($system_name) ?></title>
     
     <!-- Favicon de Alta Gama -->

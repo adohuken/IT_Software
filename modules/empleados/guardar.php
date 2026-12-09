@@ -175,7 +175,7 @@ try {
             ");
             $stmt_up->execute([$sucursal_id, $nombre, $cargo, $departamento, $id]);
 
-            // B. Actualizar Credenciales Personales
+            // B. Actualizar Credenciales Personales (si el campo viene vacío, conservar la contraseña actual sin borrarla)
 
             // Gmail
             $stmtGmailCheck = $db->prepare("SELECT id FROM credenciales_personales WHERE empleado_id = ? AND tipo = 'Gmail' LIMIT 1");
@@ -183,8 +183,13 @@ try {
             $gmailId = $stmtGmailCheck->fetchColumn();
 
             if ($gmailId) {
-                $db->prepare("UPDATE credenciales_personales SET usuario = ?, password_cifrado = ? WHERE id = ?")
-                   ->execute([$correo_gmail, $pass_gmail_enc, $gmailId]);
+                if (!empty($pass_gmail_enc)) {
+                    $db->prepare("UPDATE credenciales_personales SET usuario = ?, password_cifrado = ? WHERE id = ?")
+                       ->execute([$correo_gmail, $pass_gmail_enc, $gmailId]);
+                } else {
+                    $db->prepare("UPDATE credenciales_personales SET usuario = ? WHERE id = ?")
+                       ->execute([$correo_gmail, $gmailId]);
+                }
             } else {
                 if (!empty($correo_gmail) || !empty($pass_gmail_enc)) {
                     $db->prepare("INSERT INTO credenciales_personales (empleado_id, tipo, usuario, password_cifrado) VALUES (?, 'Gmail', ?, ?)")
@@ -193,30 +198,30 @@ try {
             }
 
             // PC PIN
-            $stmtPinCheck = $db->prepare("SELECT id FROM credenciales_personales WHERE empleado_id = ? AND tipo = 'PC PIN' LIMIT 1");
-            $stmtPinCheck->execute([$id]);
-            $pinId = $stmtPinCheck->fetchColumn();
+            if (!empty($pc_pin_enc)) {
+                $stmtPinCheck = $db->prepare("SELECT id FROM credenciales_personales WHERE empleado_id = ? AND tipo = 'PC PIN' LIMIT 1");
+                $stmtPinCheck->execute([$id]);
+                $pinId = $stmtPinCheck->fetchColumn();
 
-            if ($pinId) {
-                $db->prepare("UPDATE credenciales_personales SET password_cifrado = ? WHERE id = ?")
-                   ->execute([$pc_pin_enc, $pinId]);
-            } else {
-                if (!empty($pc_pin_enc)) {
+                if ($pinId) {
+                    $db->prepare("UPDATE credenciales_personales SET password_cifrado = ? WHERE id = ?")
+                       ->execute([$pc_pin_enc, $pinId]);
+                } else {
                     $db->prepare("INSERT INTO credenciales_personales (empleado_id, tipo, password_cifrado) VALUES (?, 'PC PIN', ?)")
                        ->execute([$id, $pc_pin_enc]);
                 }
             }
 
             // Pass AG
-            $stmtAgCheck = $db->prepare("SELECT id FROM credenciales_personales WHERE empleado_id = ? AND tipo = 'Pass AG' LIMIT 1");
-            $stmtAgCheck->execute([$id]);
-            $agId = $stmtAgCheck->fetchColumn();
+            if (!empty($pass_ag_enc)) {
+                $stmtAgCheck = $db->prepare("SELECT id FROM credenciales_personales WHERE empleado_id = ? AND tipo = 'Pass AG' LIMIT 1");
+                $stmtAgCheck->execute([$id]);
+                $agId = $stmtAgCheck->fetchColumn();
 
-            if ($agId) {
-                $db->prepare("UPDATE credenciales_personales SET password_cifrado = ? WHERE id = ?")
-                   ->execute([$pass_ag_enc, $agId]);
-            } else {
-                if (!empty($pass_ag_enc)) {
+                if ($agId) {
+                    $db->prepare("UPDATE credenciales_personales SET password_cifrado = ? WHERE id = ?")
+                       ->execute([$pass_ag_enc, $agId]);
+                } else {
                     $db->prepare("INSERT INTO credenciales_personales (empleado_id, tipo, password_cifrado) VALUES (?, 'Pass AG', ?)")
                        ->execute([$id, $pass_ag_enc]);
                 }

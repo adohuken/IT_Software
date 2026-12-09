@@ -282,7 +282,7 @@ $equipos_fichas_raw = $db->query("
     SELECT a.empleado_id, eq.id AS equipo_id, eq.tipo AS eq_tipo, eq.marca AS eq_marca,
            eq.modelo AS eq_modelo, eq.service_tag_sn, eq.ip_direccion,
            eq.procesador, eq.ram, eq.disco,
-           ce.usuario_local, ce.password_cifrado AS eq_pass_enc,
+           ce.id AS cred_eq_id, ce.usuario_local, ce.password_cifrado AS eq_pass_enc,
            ce.clave_bitlocker AS eq_bitlocker_enc, ce.notas_acceso
     FROM asignaciones a
     JOIN equipos eq ON a.equipo_id = eq.id
@@ -1432,6 +1432,7 @@ foreach ($fichas_raw as $f) {
         </div>
         <form autocomplete="off" action="guardar.php?action=add_eq" method="POST"
             class="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+            <?= csrf_field() ?>
             <input type="hidden" name="equipo_id" value="NEW_EQUIPO">
 
             <!-- Campos para registrar nuevo equipo -->
@@ -1568,6 +1569,7 @@ foreach ($fichas_raw as $f) {
                     class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=add_m365" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label for="m_email"
@@ -1681,6 +1683,7 @@ foreach ($fichas_raw as $f) {
                     class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=edit_m365" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="id" id="edit_m365_id">
             <div>
                 <label for="edit_m365_correo"
@@ -1811,10 +1814,14 @@ foreach ($fichas_raw as $f) {
     async function revealPasswordApi(tipo, id) {
         if (!tipo || !id) return null;
         try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const resp = await fetch('../../api/reveal.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tipo: tipo, id: id })
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({ tipo: tipo, id: id, csrf_token: csrfToken })
             });
             const data = await resp.json();
             if (data && data.success) {
@@ -2207,6 +2214,7 @@ foreach ($fichas_raw as $f) {
         <!-- Form Body -->
         <form autocomplete="off" action="guardar.php?action=edit_eq" method="POST"
             class="p-6 space-y-4 text-sm overflow-y-auto flex-1">
+            <?= csrf_field() ?>
             <input type="hidden" name="id" id="ece_id">
             <input type="hidden" name="equipo_id" id="ece_equipo_id">
 
@@ -2505,6 +2513,7 @@ foreach ($fichas_raw as $f) {
         <!-- Form Body -->
         <form autocomplete="off" action="guardar.php?action=edit_m365" method="POST"
             class="p-6 space-y-4 text-sm overflow-y-auto flex-1">
+            <?= csrf_field() ?>
             <input type="hidden" name="id" id="em3_id">
             <input type="hidden" name="fecha_inicializacion" id="em3_f_init">
             <input type="hidden" name="ciclo_facturacion" id="em3_ciclo">
@@ -2583,14 +2592,34 @@ foreach ($fichas_raw as $f) {
         <p class="text-slate-500 text-sm mb-6" id="txt_eliminar_cred">¿Estás seguro que deseas eliminar este registro? Esta acción es irreversible.</p>
         <div class="flex gap-3 w-full">
             <button type="button" onclick="cerrarModal('modal-eliminar-cred')" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">Cancelar</button>
-            <a id="btn_confirmar_eliminar_cred" href="#" class="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí, eliminar</a>
+            <form id="form_confirmar_eliminar_cred" method="POST" action="guardar.php" class="flex-1 m-0">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" id="del_cred_action" value="">
+                <input type="hidden" name="id" id="del_cred_id" value="">
+                <button type="submit" id="btn_confirmar_eliminar_cred" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí, eliminar</button>
+            </form>
         </div>
     </div>
 </div>
 
 <script>
     function confirmarEliminar(url, texto) {
-        document.getElementById('btn_confirmar_eliminar_cred').href = url;
+        let action = '';
+        let id = '';
+        if (typeof url === 'string' && url.includes('action=')) {
+            try {
+                const u = new URL(url, window.location.href);
+                action = u.searchParams.get('action') || '';
+                id = u.searchParams.get('id') || '';
+            } catch(e) {
+                const mAct = url.match(/action=([^&]+)/);
+                const mId = url.match(/id=([^&]+)/);
+                if (mAct) action = mAct[1];
+                if (mId) id = mId[1];
+            }
+        }
+        document.getElementById('del_cred_action').value = action;
+        document.getElementById('del_cred_id').value = id;
         document.getElementById('txt_eliminar_cred').innerText = `¿Seguro que deseas eliminar ${texto}? Esta acción es irreversible y los datos se perderán.`;
         abrirModal('modal-eliminar-cred');
     }
@@ -3185,7 +3214,7 @@ foreach ($fichas_raw as $f) {
                         <div class="col-span-2">
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña Local</span>
                             <div class="flex gap-2">
-                                <input type="password" readonly id="${passId}" value="${eq.tiene_password || eq.eq_pass_enc ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.equipo_id || ''}" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="${passId}" value="${eq.tiene_password || eq.eq_pass_enc ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.cred_eq_id || ''}" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('${passId}','${iconId}')" class="px-2 py-1 rounded bg-slate-200 text-slate-500 hover:text-slate-800 text-xs">
                                     <i class="fa-solid fa-eye" id="${iconId}"></i>
                                 </button>
@@ -3194,7 +3223,7 @@ foreach ($fichas_raw as $f) {
                         <div class="col-span-3 ${isBitlocker || eq.tiene_bitlocker ? '' : 'hidden'}">
                             <span class="text-[11px] text-slate-400 block font-semibold">Clave BitLocker</span>
                             <div class="flex items-center gap-2 mt-0.5">
-                                <span id="fc_bit_${index}" class="font-mono font-bold text-slate-800 text-xs select-all bg-slate-100 px-2 py-1 rounded inline-block" data-tipo="bitlocker" data-id="${eq.equipo_id || ''}">••••••••</span>
+                                <span id="fc_bit_${index}" class="font-mono font-bold text-slate-800 text-xs select-all bg-slate-100 px-2 py-1 rounded inline-block" data-tipo="bitlocker" data-id="${eq.cred_eq_id || ''}">••••••••</span>
                                 <button type="button" onclick="toggleBitlockerText('fc_bit_${index}')" class="text-slate-500 hover:text-slate-800 text-xs px-2 py-1 rounded bg-slate-200">
                                     <i class="fa-solid fa-eye"></i>
                                 </button>
@@ -3414,6 +3443,7 @@ foreach ($fichas_raw as $f) {
 
         <!-- Form -->
         <form action="guardar.php?action=save_tenant" method="POST" class="p-5 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="tenant_id" id="tenant_id" value="">
 
             <!-- Empresa -->

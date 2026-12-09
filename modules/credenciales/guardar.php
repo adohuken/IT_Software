@@ -4,19 +4,22 @@
  * Procesa inserciones, eliminaciones y realiza cifrado de campos
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../../config/security.php';
 require_once __DIR__ . '/../../config/helpers.php';
 
-// Validar sesión activa
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
+// Validar método estricto POST y CSRF
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die('Método no permitido. Solo se acepta POST.');
 }
 
+require_login();
+csrf_require();
+
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
+$action = $_POST['action'] ?? ($_GET['action'] ?? '');
 
 
 try {
@@ -822,46 +825,59 @@ try {
             header('Location: index.php?tab=tenants');
             exit;
         }
-    } else {
-        // Acciones GET (Eliminar)
 
+        // Acciones POST de Eliminación
         // 1. Eliminar Credencial Equipo
         if ($action === 'delete_eq') {
-            $id = (int) $_GET['id'];
-            $stmt = $db->prepare("DELETE FROM credenciales_equipos WHERE id = ?");
-            $stmt->execute([$id]);
+            $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
+            if ($id > 0) {
+                $stmt = $db->prepare("DELETE FROM credenciales_equipos WHERE id = ?");
+                $stmt->execute([$id]);
+                $_SESSION['flash_success'] = "Credencial de equipo eliminada correctamente.";
+            }
             header('Location: index.php?tab=equipos');
             exit;
         }
 
         // 2. Eliminar Credencial Web
         if ($action === 'delete_web') {
-            $id = (int) $_GET['id'];
-            $stmt = $db->prepare("DELETE FROM credenciales_web WHERE id = ?");
-            $stmt->execute([$id]);
+            $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
+            if ($id > 0) {
+                $stmt = $db->prepare("DELETE FROM credenciales_web WHERE id = ?");
+                $stmt->execute([$id]);
+                $_SESSION['flash_success'] = "Credencial web eliminada correctamente.";
+            }
             header('Location: index.php?tab=web');
             exit;
         }
 
         // 3. Eliminar Cuenta M365
         if ($action === 'delete_m365') {
-            $id = (int) $_GET['id'];
-            $stmt = $db->prepare("DELETE FROM cuentas_m365 WHERE id = ?");
-            $stmt->execute([$id]);
+            $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
+            if ($id > 0) {
+                $stmt = $db->prepare("DELETE FROM cuentas_m365 WHERE id = ?");
+                $stmt->execute([$id]);
+                $_SESSION['flash_success'] = "Cuenta M365 eliminada correctamente.";
+            }
             header('Location: index.php?tab=m365');
             exit;
         }
 
         // 4. Eliminar Tenant
         if ($action === 'delete_tenant') {
-            $id = (int) $_GET['id'];
-            $stmt = $db->prepare("DELETE FROM tenants WHERE id = ?");
-            $stmt->execute([$id]);
-            $_SESSION['flash_success'] = "Tenant eliminado correctamente.";
+            $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
+            if ($id > 0) {
+                $stmt = $db->prepare("DELETE FROM tenants WHERE id = ?");
+                $stmt->execute([$id]);
+                $_SESSION['flash_success'] = "Tenant eliminado correctamente.";
+            }
             header('Location: index.php?tab=tenants');
             exit;
         }
     }
-} catch (Exception $e) {
-    die("Error procesando los datos: " . $e->getMessage());
+} catch (Throwable $e) {
+    error_log("Error crítico en credenciales/guardar.php: " . $e->getMessage());
+    $_SESSION['flash_error'] = "Ocurrió un error al procesar la solicitud.";
+    header('Location: index.php');
+    exit;
 }

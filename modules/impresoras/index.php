@@ -633,10 +633,14 @@ function cerrarModalImpresora() {
 async function revealPasswordImpresora(id) {
     if (!id) return null;
     try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const resp = await fetch('../../api/reveal.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tipo: 'impresora', id: id })
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({ tipo: 'impresora', id: id, csrf_token: csrfToken })
         });
         const data = await resp.json();
         if (data && data.success) {
