@@ -1,0 +1,145 @@
+/**
+ * Lógica Global de UI - Gestión IT
+ * Menú Lateral Colapsable (Desktop) + Drawer con Backdrop (Móvil) + Persistencia localStorage
+ */
+
+(function () {
+    const STORAGE_KEY = 'it_sidebar_collapsed';
+    const DESKTOP_BP = 768;
+
+    function isDesktop() {
+        return window.innerWidth >= DESKTOP_BP;
+    }
+
+    function getElements() {
+        return {
+            sidebar: document.getElementById('main-sidebar'),
+            wrapper: document.getElementById('main-content-wrapper'),
+            overlay: document.getElementById('sidebar-overlay'),
+            toggleBtn: document.getElementById('toggleMenuBtn'),
+        };
+    }
+
+    function updateToggleAccessibility(isOpen) {
+        const { toggleBtn } = getElements();
+        if (!toggleBtn) return;
+        toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        toggleBtn.setAttribute('title', isOpen ? 'Ocultar menú lateral' : 'Mostrar menú lateral');
+    }
+
+    function applyDesktopState(collapsed) {
+        const { sidebar, wrapper, overlay } = getElements();
+        if (!sidebar) return;
+
+        document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+        if (overlay) overlay.classList.add('hidden');
+
+        if (collapsed) {
+            sidebar.classList.add('-translate-x-full');
+            sidebar.classList.remove('md:translate-x-0', 'translate-x-0');
+            if (wrapper) {
+                wrapper.classList.remove('md:pl-64');
+                wrapper.classList.add('md:pl-0');
+            }
+        } else {
+            sidebar.classList.remove('-translate-x-full');
+            sidebar.classList.add('md:translate-x-0', 'translate-x-0');
+            if (wrapper) {
+                wrapper.classList.remove('md:pl-0');
+                wrapper.classList.add('md:pl-64');
+            }
+        }
+
+        updateToggleAccessibility(!collapsed);
+    }
+
+    function openMobileSidebar() {
+        const { sidebar, overlay } = getElements();
+        if (!sidebar) return;
+        sidebar.classList.remove('-translate-x-full');
+        sidebar.classList.add('translate-x-0');
+        if (overlay) overlay.classList.remove('hidden');
+        updateToggleAccessibility(true);
+    }
+
+    function closeMobileSidebar() {
+        const { sidebar, overlay } = getElements();
+        if (!sidebar) return;
+        sidebar.classList.add('-translate-x-full');
+        sidebar.classList.remove('translate-x-0', 'md:translate-x-0');
+        if (overlay) overlay.classList.add('hidden');
+        updateToggleAccessibility(false);
+    }
+
+    function toggleSidebar() {
+        const { sidebar } = getElements();
+        if (!sidebar) return;
+
+        if (isDesktop()) {
+            const isCurrentlyCollapsed =
+                document.documentElement.classList.contains('sidebar-collapsed') ||
+                sidebar.classList.contains('-translate-x-full');
+            const nextCollapsed = !isCurrentlyCollapsed;
+
+            applyDesktopState(nextCollapsed);
+
+            try {
+                localStorage.setItem(STORAGE_KEY, nextCollapsed ? '1' : '0');
+            } catch (e) {}
+        } else {
+            const isHidden = sidebar.classList.contains('-translate-x-full');
+            if (isHidden) {
+                openMobileSidebar();
+            } else {
+                closeMobileSidebar();
+            }
+        }
+    }
+
+    let lastDesktopMode = isDesktop();
+
+    function syncSidebarState(forceMobileReset) {
+        const { sidebar, wrapper } = getElements();
+        if (!sidebar) return;
+
+        if (isDesktop()) {
+            let collapsed = false;
+            try {
+                collapsed = localStorage.getItem(STORAGE_KEY) === '1';
+            } catch (e) {}
+            applyDesktopState(collapsed);
+        } else {
+            document.documentElement.classList.remove('sidebar-collapsed');
+            if (wrapper) {
+                wrapper.classList.remove('md:pl-64');
+                wrapper.classList.add('md:pl-0');
+            }
+            if (forceMobileReset || lastDesktopMode) {
+                closeMobileSidebar();
+            }
+        }
+
+        lastDesktopMode = isDesktop();
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !isDesktop()) {
+            closeMobileSidebar();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            syncSidebarState(true);
+        });
+    } else {
+        syncSidebarState(true);
+    }
+
+    window.addEventListener('resize', function () {
+        syncSidebarState(false);
+    });
+
+    window.toggleSidebar = toggleSidebar;
+    window.closeMobileSidebar = closeMobileSidebar;
+})();

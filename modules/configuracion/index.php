@@ -191,6 +191,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
 
                 <form autocomplete="off" action="../empleados/guardar.php?action=import_csv&redirect=config"
                     method="POST" enctype="multipart/form-data" class="mt-8 space-y-4">
+                    <?= csrf_field() ?>
                     <div class="relative group/drop">
                         <input type="file" name="archivo_csv" accept=".csv, .xlsx, .xls" required
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"

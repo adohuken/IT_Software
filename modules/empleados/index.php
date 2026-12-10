@@ -5,77 +5,14 @@
  */
 
 require_once __DIR__ . '/../../includes/header.php';
-require_once __DIR__ . '/../../config/security.php';
 
 $db = Database::getConexion();
 
-// 3. Si se solicita la Ficha de Credenciales de un Colaborador
-$details_id = $_GET['details_id'] ?? 0;
-$ficha_empleado = null;
-$ficha_equipo = null;
-$ficha_m365 = null;
-
-if ($details_id > 0) {
-    // A. Obtener datos del Colaborador
-    $stmt = $db->prepare("
-        SELECT emp.*, s.nombre AS sucursal_nombre 
-        FROM empleados emp 
-        JOIN sucursales s ON emp.sucursal_id = s.id 
-        WHERE emp.id = ? AND emp.estado = 'Activo'
-    ");
-    $stmt->execute([$details_id]);
-    $ficha_empleado = $stmt->fetch();
-
-    if ($ficha_empleado) {
-        // B. Buscar equipos asignados activos y sus credenciales
-        $stmt_eq = $db->prepare("
-            SELECT eq.id, eq.tipo, eq.marca, eq.modelo, eq.service_tag_sn, eq.ip_direccion,
-                   ce.usuario_local, ce.password_cifrado AS eq_password, ce.clave_bitlocker, ce.notas_acceso
-            FROM asignaciones a
-            JOIN equipos eq ON a.equipo_id = eq.id
-            LEFT JOIN credenciales_equipos ce ON ce.equipo_id = eq.id
-            WHERE a.empleado_id = ? AND a.fecha_devolucion IS NULL
-        ");
-        $stmt_eq->execute([$details_id]);
-        $ficha_equipos = $stmt_eq->fetchAll();
-
-        // C. Buscar cuenta M365 activa y su contraseña
-        $stmt_m365 = $db->prepare("
-            SELECT id, correo, licencia_tipo, password_cifrado, fecha_inicializacion, ciclo_facturacion, fecha_proximo_pago
-            FROM cuentas_m365
-            WHERE empleado_id = ? AND estado = 'Activa'
-            LIMIT 1
-        ");
-        $stmt_m365->execute([$details_id]);
-        $ficha_m365 = $stmt_m365->fetch();
-
-        // Verificar existencia de contraseña de M365
-        if ($ficha_m365) {
-            $ficha_m365['tiene_password'] = !empty($ficha_m365['password_cifrado']);
-        }
-
-        // D. Buscar credenciales personales
-        $stmt_cred_pers = $db->prepare("
-            SELECT id, tipo, usuario, password_cifrado 
-            FROM credenciales_personales 
-            WHERE empleado_id = ?
-            ORDER BY tipo ASC
-        ");
-        $stmt_cred_pers->execute([$details_id]);
-        $ficha_cred_pers = $stmt_cred_pers->fetchAll();
-
-        foreach ($ficha_cred_pers as &$cred) {
-            $cred['tiene_password'] = !empty($cred['password_cifrado']);
-        }
-        $ficha_pc_pin = '';
-        foreach ($ficha_cred_pers as $fcp) {
-            if ($fcp['tipo'] === 'PC PIN') {
-                $ficha_pc_pin = $fcp['usuario'];
-                break;
-            }
-        }
-    }
-}
+// Filtros opcionales recibidos por URL (ej. desde Dashboard o módulo Microsoft 365)
+$filtro_sucursal_url_id = isset($_GET['sucursal_id']) ? max(0, (int) $_GET['sucursal_id']) : 0;
+$filtro_buscar_url      = isset($_GET['search'])
+    ? trim((string) $_GET['search'])
+    : (isset($_GET['buscar']) ? trim((string) $_GET['buscar']) : '');
 
 $sql_empleados = "
     SELECT emp.*, s.nombre AS sucursal_nombre, e_corp.nombre AS empresa_nombre,
@@ -90,48 +27,59 @@ $sql_empleados = "
            (SELECT id FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_id,
            (SELECT correo FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS correo_m365,
            (SELECT licencia_tipo FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS licencia_m365,
-           (SELECT password_cifrado FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_pass_cifrado,
+           (SELECT (password_cifrado IS NOT NULL AND password_cifrado != '') FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS tiene_m365_pass,
            (SELECT fecha_inicializacion FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_fecha_init,
            (SELECT ciclo_facturacion FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_ciclo,
            (SELECT fecha_proximo_pago FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_proximo_pago,
            (SELECT estado FROM cuentas_m365 WHERE empleado_id = emp.id AND estado = 'Activa' LIMIT 1) AS m365_estado,
            (SELECT id FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'PC PIN' LIMIT 1) AS pc_pin_cred_id,
-           (SELECT password_cifrado FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'PC PIN' LIMIT 1) AS pc_pin_cifrado,
+           (SELECT (password_cifrado IS NOT NULL AND password_cifrado != '') FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'PC PIN' LIMIT 1) AS tiene_pin,
            (SELECT id FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Pass AG' LIMIT 1) AS ag_cred_id,
-           (SELECT password_cifrado FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Pass AG' LIMIT 1) AS pass_ag_cifrado,
+           (SELECT (password_cifrado IS NOT NULL AND password_cifrado != '') FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Pass AG' LIMIT 1) AS tiene_ag_pass,
            (SELECT id FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Gmail' LIMIT 1) AS gmail_cred_id,
            (SELECT usuario FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Gmail' LIMIT 1) AS correo_gmail,
-           (SELECT password_cifrado FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Gmail' LIMIT 1) AS password_gmail_cifrado
+           (SELECT (password_cifrado IS NOT NULL AND password_cifrado != '') FROM credenciales_personales WHERE empleado_id = emp.id AND tipo = 'Gmail' LIMIT 1) AS tiene_gmail_pass
     FROM empleados emp
     JOIN sucursales s ON emp.sucursal_id = s.id
     JOIN empresas e_corp ON s.empresa_id = e_corp.id
     WHERE emp.estado = 'Activo'
     ORDER BY emp.nombre ASC
 ";
-$empleados = $db->query($sql_empleados)->fetchAll();
+$empleados = $db->query($sql_empleados)->fetchAll(PDO::FETCH_ASSOC);
 
-// Cargar todos los equipos asignados con sus especificaciones de hardware
+// Cargar todos los equipos asignados con sus especificaciones de hardware (sin hashes cifrados)
 $equipos_asignados_db = $db->query("
     SELECT a.empleado_id, eq.id, eq.tipo, eq.marca, eq.modelo, eq.service_tag_sn, eq.procesador, eq.ram, eq.disco, eq.ip_direccion,
-           ce.id AS cred_eq_id, ce.usuario_local, ce.password_cifrado AS eq_pass_cifrado, ce.clave_bitlocker, ce.notas_acceso
+           ce.id AS cred_eq_id, ce.usuario_local,
+           (ce.password_cifrado IS NOT NULL AND ce.password_cifrado != '') AS tiene_password,
+           (ce.clave_bitlocker IS NOT NULL AND ce.clave_bitlocker != '') AS tiene_bitlocker,
+           ce.notas_acceso
     FROM asignaciones a
     JOIN equipos eq ON a.equipo_id = eq.id
     LEFT JOIN credenciales_equipos ce ON ce.equipo_id = eq.id
     WHERE a.fecha_devolucion IS NULL
-")->fetchAll();
+")->fetchAll(PDO::FETCH_ASSOC);
 
 $equipos_por_empleado = [];
 foreach ($equipos_asignados_db as $eqItem) {
-    $eqItem['tiene_password'] = !empty($eqItem['eq_pass_cifrado']);
-    $eqItem['tiene_bitlocker'] = !empty($eqItem['clave_bitlocker']);
+    $eqItem['tiene_password']  = (bool) ($eqItem['tiene_password'] ?? false);
+    $eqItem['tiene_bitlocker'] = (bool) ($eqItem['tiene_bitlocker'] ?? false);
+    unset($eqItem['password_cifrado'], $eqItem['eq_pass_cifrado'], $eqItem['clave_bitlocker']);
     $equipos_por_empleado[$eqItem['empleado_id']][] = $eqItem;
 }
 
 foreach ($empleados as &$eRow) {
-    $eRow['tiene_pin'] = !empty($eRow['pc_pin_cifrado']);
-    $eRow['tiene_gmail_pass'] = !empty($eRow['password_gmail_cifrado']);
-    $eRow['tiene_ag_pass'] = !empty($eRow['pass_ag_cifrado']);
-    $eRow['tiene_m365_pass'] = !empty($eRow['m365_pass_cifrado']);
+    $eRow['tiene_pin']        = (bool) ($eRow['tiene_pin'] ?? false);
+    $eRow['tiene_gmail_pass'] = (bool) ($eRow['tiene_gmail_pass'] ?? false);
+    $eRow['tiene_ag_pass']    = (bool) ($eRow['tiene_ag_pass'] ?? false);
+    $eRow['tiene_m365_pass']  = (bool) ($eRow['tiene_m365_pass'] ?? false);
+    unset(
+        $eRow['password_cifrado'],
+        $eRow['m365_pass_cifrado'],
+        $eRow['pc_pin_cifrado'],
+        $eRow['pass_ag_cifrado'],
+        $eRow['password_gmail_cifrado']
+    );
     $eRow['equipos_lista'] = $equipos_por_empleado[$eRow['id']] ?? [];
 }
 unset($eRow);
@@ -187,6 +135,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                     <i
                         class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
                     <input type="text" id="filterText"
+                        value="<?= htmlspecialchars($filtro_buscar_url, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                         oninput="toggleClearBtn('filterText', 'btn_clear_empleado'); aplicarFiltros();"
                         onkeydown="if(event.key === 'Escape'){ limpiarBuscador('filterText', 'btn_clear_empleado', aplicarFiltros); }"
                         placeholder="Nombre, serial..."
@@ -230,9 +179,11 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                             echo '<optgroup label="' . htmlspecialchars($curr_emp) . '">';
                         endif;
                         ?>
-                        <option value="<?= htmlspecialchars($suc['nombre']) ?>"
-                            data-empresa="<?= htmlspecialchars($suc['empresa_nombre']) ?>">
-                            <?= htmlspecialchars($suc['nombre']) ?>
+                        <option value="<?= htmlspecialchars($suc['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                            data-sucursal-id="<?= (int) $suc['id'] ?>"
+                            data-empresa="<?= htmlspecialchars($suc['empresa_nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                            <?= ($filtro_sucursal_url_id > 0 && (int) $suc['id'] === $filtro_sucursal_url_id) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($suc['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
                         </option>
                     <?php endforeach;
                     if ($curr_emp !== '')
@@ -298,7 +249,9 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($empleados as $emp): ?>
+                        <?php foreach ($empleados as $emp):
+                            $empJson = json_encode($emp, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                        ?>
                             <tr class="hover:bg-blue-50/30 cursor-pointer transition border-b border-slate-100 group"
                                 data-search="<?= htmlspecialchars(strtolower($emp['nombre'] . ' ' . ($emp['cargo'] ?? '') . ' ' . ($emp['departamento'] ?? '') . ' ' . $emp['empresa_nombre'] . ' ' . $emp['sucursal_nombre'] . ' ' . ($emp['equipo_vinculado'] ?? '') . ' ' . ($emp['correo_m365'] ?? ''))) ?>"
                                 data-empresa="<?= htmlspecialchars(strtolower($emp['empresa_nombre'])) ?>"
@@ -306,7 +259,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                                 data-depto="<?= htmlspecialchars(strtolower($emp['departamento'] ?? '')) ?>"
                                 data-equipos="<?= (int) $emp['cant_equipos'] ?>"
                                 data-m365="<?= !empty($emp['correo_m365']) ? 'true' : 'false' ?>"
-                                onclick='verFicha360(<?= json_encode($emp, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+                                onclick='verFicha360(<?= $empJson ?>)'>
                                 <td
                                     class="py-3.5 px-4 font-semibold text-slate-800 group-hover:text-blue-600 transition flex items-center gap-2.5">
                                     <div
@@ -341,41 +294,39 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                                 </td>
                                 <td class="py-3.5 px-4 text-xs">
                                     <?php if (!empty($emp['correo_m365'])): ?>
-                                        <div class="text-slate-700">
-                                            <div class="font-semibold text-slate-800 flex items-center gap-1.5 truncate">
-                                                <i class="fa-solid fa-cloud text-sky-600 text-xs"></i>
-                                                <span class="truncate"><?= htmlspecialchars($emp['correo_m365']) ?></span>
-                                            </div>
-                                            <span
-                                                class="text-[10px] text-slate-400"><?= htmlspecialchars($emp['licencia_m365']) ?></span>
-                                        </div>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80 font-semibold text-[11px] max-w-[230px]"
+                                            title="<?= htmlspecialchars($emp['correo_m365'] . (!empty($emp['licencia_m365']) ? ' · ' . $emp['licencia_m365'] : ''), ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-cloud text-blue-500 text-[10px] shrink-0"></i>
+                                            <span class="truncate"><?= htmlspecialchars($emp['correo_m365'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></span>
+                                        </span>
                                     <?php else: ?>
                                         <a href="../credenciales/index.php?tab=m365" onclick="event.stopPropagation();"
-                                            class="text-slate-400 hover:text-blue-600 flex items-center gap-1 text-[11px]">
-                                            <i class="fa-solid fa-link-slash text-[10px]"></i> Sin M365
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-500 border border-slate-200 font-medium text-[11px] transition">
+                                            <i class="fa-solid fa-link-slash text-[10px] shrink-0"></i>
+                                            <span>Sin M365</span>
                                         </a>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3.5 px-4 text-center">
-                                    <div class="flex items-center justify-center gap-1" onclick="event.stopPropagation();">
+                                    <div class="flex items-center justify-center gap-1.5" onclick="event.stopPropagation();">
                                         <!-- Ver Ficha 360° Integral -->
                                         <button type="button"
-                                            onclick='event.stopPropagation(); verFicha360(<?= json_encode($emp, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
-                                            class="h-8 w-8 rounded-lg hover:bg-blue-50 flex items-center justify-center text-slate-400 hover:text-blue-600 transition"
+                                            onclick='event.stopPropagation(); verFicha360(<?= $empJson ?>)'
+                                            class="h-8 w-8 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200/70 hover:border-blue-200 flex items-center justify-center text-slate-500 hover:text-blue-600 transition"
                                             title="Ficha 360° Integral">
                                             <i class="fa-solid fa-id-card text-xs"></i>
                                         </button>
                                         <!-- Editar Empleado -->
-                                        <button
-                                            onclick='event.stopPropagation(); abrirEditarEmpleado(<?= json_encode($emp, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
-                                            class="h-8 w-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition"
-                                            title="Editar Empleado">
+                                        <button type="button"
+                                            onclick='event.stopPropagation(); abrirEditarEmpleado(<?= $empJson ?>)'
+                                            class="h-8 w-8 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center justify-center text-slate-500 hover:text-slate-800 transition"
+                                            title="Editar Colaborador">
                                             <i class="fa-solid fa-pen text-xs"></i>
                                         </button>
                                         <!-- Dar de Baja -->
-                                        <button
-                                            onclick="event.stopPropagation(); confirmarBajaEmpleado('guardar.php?action=baja&id=<?= $emp['id'] ?>')"
-                                            class="h-8 w-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-600 transition"
+                                        <button type="button"
+                                            onclick="event.stopPropagation(); confirmarBajaEmpleado(<?= (int) $emp['id'] ?>)"
+                                            class="h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200/80 flex items-center justify-center text-rose-600 hover:text-rose-700 transition"
                                             title="Dar de Baja Colaborador">
                                             <i class="fa-solid fa-user-minus text-xs"></i>
                                         </button>
@@ -393,107 +344,139 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 </div>
 
 <!-- ========================================================
-     MODAL DE ALTA CONSOLIDADA (ONBOARDING IT)
+     MODAL DE ALTA CONSOLIDADA (ONBOARDING IT - WIZARD 4 TABS)
      ======================================================== -->
 <div id="modal-onboarding"
-    class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 overflow-y-auto">
+    class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div
-        class="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-fade-in my-8">
+        class="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-fade-in flex flex-col max-h-[90vh]">
 
-        <div class="p-6 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-user-check text-emerald-400 animate-pulse"></i> Registrar Onboarding de
-                Colaborador
-            </h3>
-            <button onclick="cerrarModal('modal-onboarding')" class="text-slate-400 hover:text-slate-800"><i
-                    class="fa-solid fa-xmark"></i></button>
-        </div>
-
-        <form autocomplete="off" action="guardar.php?action=onboard" method="POST" class="p-6 space-y-6">
-
-            <!-- SECCIÓN 1: DATOS GENERALES DEL EMPLEADO -->
-            <div class="space-y-4">
-                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-2">1.
-                    Datos Personales del Colaborador</h4>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label for="emp_nombre"
-                            class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Nombre
-                            Completo</label>
-                        <input type="text" name="nombre" id="emp_nombre" required placeholder="Juan Pérez Alvarado"
-                            class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400">
-                    </div>
-                    <div>
-                        <label for="emp_suc"
-                            class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Sucursal</label>
-                        <select autocomplete="off" name="sucursal_id" id="emp_suc" required
-                            class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400">
-                            <option value="" disabled selected>Selecciona sucursal...</option>
-                            <?php
-                            $cur_emp = "";
-                            foreach ($sucursales as $s):
-                                if ($s["empresa_nombre"] !== $cur_emp):
-                                    if ($cur_emp !== "")
-                                        echo "</optgroup>";
-                                    $cur_emp = $s["empresa_nombre"];
-                                    ?>
-                                    <optgroup label="<?= htmlspecialchars($cur_emp) ?>">
-                                    <?php endif; ?>
-                                    <option value="<?= $s["id"] ?>"><?= htmlspecialchars($s["nombre"]) ?></option>
-                                <?php endforeach; ?>
-                                <?php if ($cur_emp !== "")
-                                    echo "</optgroup>"; ?>
-                                <option value="NEW_SUC" class="font-bold text-blue-600 bg-blue-50">+ Agregar nueva
-                                    sucursal...</option>
-                        </select>
-                    </div>
+        <!-- Encabezado Verde -->
+        <div class="px-6 py-5 bg-gradient-to-r from-emerald-50 via-emerald-50/70 to-teal-50/40 border-b border-emerald-200/80 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-600 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-user-check"></i>
                 </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label for="emp_cargo"
-                            class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Cargo /
-                            Puesto</label>
-                        <input type="text" name="cargo" id="emp_cargo" required placeholder="Analista de Crédito"
-                            class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400">
-                    </div>
-                    <div>
-                        <label for="emp_depto"
-                            class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Departamento</label>
-                        <select autocomplete="off" name="departamento" id="emp_depto" required
-                            class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400">
-                            <option value="" disabled selected>Selecciona departamento...</option>
-                            <option value="Gerencia">Gerencia</option>
-                            <option value="Administración">Administración</option>
-                            <option value="IT">IT</option>
-                            <option value="Ventas">Ventas</option>
-                            <option value="Logística">Logística</option>
-                        </select>
-                    </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Registrar Onboarding de Colaborador</h3>
+                    <p class="text-[11px] text-slate-500">Completa los datos personales y opcionalmente vincula equipo, licencia o credenciales.</p>
                 </div>
             </div>
+            <button type="button" onclick="cerrarModal('modal-onboarding')"
+                class="h-8 w-8 rounded-full hover:bg-emerald-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
 
-            <!-- SECCIÓN 2: ASIGNACIÓN DE HARDWARE (OPCIONAL) -->
-            <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-laptop text-cyan-400"></i> 2. Vincular Equipo de Inventario
-                    </h4>
-                    <input type="checkbox" name="vincular_equipo" id="chk_vin_eq" value="1"
-                        onchange="toggleOnboardingEq()"
-                        class="h-4 w-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-400 bg-slate-100">
+        <!-- Barra de Pestañas (Wizard de Pasos) -->
+        <div class="px-6 pt-4 pb-3 bg-slate-50/80 border-b border-slate-200/80 shrink-0">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist">
+                <button type="button" id="onb-tab-1" onclick="switchOnboardingTab(1)"
+                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-xs">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-user text-[10px]"></i> 1. Datos Personales</span>
+                    <span class="text-[10px] font-medium opacity-90">Obligatorio</span>
+                </button>
+                <button type="button" id="onb-tab-2" onclick="switchOnboardingTab(2)"
+                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 border border-slate-200 bg-white text-slate-600 hover:bg-slate-100">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-laptop text-[10px] text-blue-500"></i> 2. Equipo</span>
+                    <span class="text-[10px] font-normal text-slate-400">(Opcional)</span>
+                </button>
+                <button type="button" id="onb-tab-3" onclick="switchOnboardingTab(3)"
+                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 border border-slate-200 bg-white text-slate-600 hover:bg-slate-100">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-cloud text-[10px] text-sky-500"></i> 3. M365</span>
+                    <span class="text-[10px] font-normal text-slate-400">(Opcional)</span>
+                </button>
+                <button type="button" id="onb-tab-4" onclick="switchOnboardingTab(4)"
+                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 border border-slate-200 bg-white text-slate-600 hover:bg-slate-100">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-key text-[10px] text-amber-500"></i> 4. Credenciales</span>
+                    <span class="text-[10px] font-normal text-slate-400">(Opcional)</span>
+                </button>
+            </div>
+        </div>
+
+        <form id="form-onboarding" novalidate autocomplete="off" action="guardar.php?action=onboard" method="POST"
+            onsubmit="return validarOnboardingForm(this)"
+            class="flex flex-col flex-1 overflow-hidden">
+            <?= csrf_field() ?>
+
+            <!-- Cuerpo de Pestañas (Scrollable) -->
+            <div class="p-6 overflow-y-auto flex-1 min-h-[270px]">
+
+                <!-- PANEL 1: DATOS PERSONALES (OBLIGATORIO) -->
+                <div id="onb-panel-1" class="onb-panel space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="emp_nombre"
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Nombre
+                                Completo <span class="text-rose-500">*</span></label>
+                            <input type="text" name="nombre" id="emp_nombre" required placeholder="Juan Pérez Alvarado"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-400 transition">
+                        </div>
+                        <div>
+                            <label for="emp_suc"
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Sucursal <span class="text-rose-500">*</span></label>
+                            <select autocomplete="off" name="sucursal_id" id="emp_suc" required
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-400 transition">
+                                <option value="" disabled selected>Selecciona sucursal...</option>
+                                <?php
+                                $cur_emp = "";
+                                foreach ($sucursales as $s):
+                                    if ($s["empresa_nombre"] !== $cur_emp):
+                                        if ($cur_emp !== "")
+                                            echo "</optgroup>";
+                                        $cur_emp = $s["empresa_nombre"];
+                                        ?>
+                                        <optgroup label="<?= htmlspecialchars($cur_emp) ?>">
+                                        <?php endif; ?>
+                                        <option value="<?= $s["id"] ?>"><?= htmlspecialchars($s["nombre"]) ?></option>
+                                    <?php endforeach; ?>
+                                    <?php if ($cur_emp !== "")
+                                        echo "</optgroup>"; ?>
+                                    <option value="NEW_SUC" class="font-bold text-blue-600 bg-blue-50">+ Agregar nueva
+                                        sucursal...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="emp_cargo"
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Cargo /
+                                Puesto <span class="text-rose-500">*</span></label>
+                            <input type="text" name="cargo" id="emp_cargo" required placeholder="Analista de Crédito"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-400 transition">
+                        </div>
+                        <div>
+                            <label for="emp_depto"
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Departamento <span class="text-rose-500">*</span></label>
+                            <select autocomplete="off" name="departamento" id="emp_depto" required
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-400 transition">
+                                <option value="" disabled selected>Selecciona departamento...</option>
+                                <option value="Gerencia">Gerencia</option>
+                                <option value="Administración">Administración</option>
+                                <option value="IT">IT</option>
+                                <option value="Ventas">Ventas</option>
+                                <option value="Logística">Logística</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
-                <div id="div-onboarding-eq" class="hidden space-y-4 pt-2 border-t border-slate-200">
+                <!-- PANEL 2: EQUIPO DE INVENTARIO (OPCIONAL) -->
+                <div id="onb-panel-2" class="onb-panel hidden space-y-4">
+                    <div class="flex items-center gap-2 bg-blue-50/70 border border-blue-200/70 rounded-xl px-3.5 py-2.5 text-xs text-slate-600">
+                        <i class="fa-solid fa-laptop text-blue-500 shrink-0"></i>
+                        <span><strong>Opcional:</strong> Selecciona un equipo disponible si ya vas a asignarle hardware al colaborador. Si no, puedes guardar directamente.</span>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label for="onb_eq"
-                                class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Equipo
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Equipo
                                 Disponible</label>
                             <select autocomplete="off" name="equipo_id" id="onb_eq"
-                                class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-cyan-400">
-                                <option value="" disabled selected>Selecciona un equipo libre...</option>
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white transition">
+                                <option value="">-- Sin asignar equipo por ahora --</option>
                                 <?php foreach ($equipos_disponibles as $eq): ?>
                                     <option value="<?= $eq['id'] ?>">
                                         <?= htmlspecialchars("[{$eq['tipo']}] {$eq['marca']} {$eq['modelo']} ({$eq['service_tag_sn']})") ?>
@@ -503,42 +486,36 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         </div>
                         <div>
                             <label for="onb_eq_cond"
-                                class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Condición
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Condición
                                 de Entrega</label>
                             <input type="text" name="condicion_entrega" id="onb_eq_cond"
-                                placeholder="Ej: Cargador original, estuche, mouse. Sin rayones."
-                                class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-cyan-400">
+                                placeholder="Ej: Cargador original, estuche, mouse."
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white transition">
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- SECCIÓN 3: CUENTA MICROSOFT 365 (OPCIONAL) -->
-            <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-cloud text-emerald-400"></i> 3. Cuenta Microsoft 365
-                    </h4>
-                    <input type="checkbox" name="vincular_m365" id="chk_vin_m365" value="1"
-                        onchange="toggleOnboardingM365()"
-                        class="h-4 w-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-400 bg-slate-100">
-                </div>
+                <!-- PANEL 3: CUENTA MICROSOFT 365 (OPCIONAL) -->
+                <div id="onb-panel-3" class="onb-panel hidden space-y-4">
+                    <div class="flex items-center gap-2 bg-sky-50/70 border border-sky-200/70 rounded-xl px-3.5 py-2.5 text-xs text-slate-600">
+                        <i class="fa-solid fa-cloud text-sky-500 shrink-0"></i>
+                        <span><strong>Opcional:</strong> Llena estos campos solo si deseas crear una licencia Microsoft 365 nueva durante el alta.</span>
+                    </div>
 
-                <div id="div-onboarding-m365" class="hidden space-y-4 pt-2 border-t border-slate-200">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label for="onb_m_correo"
-                                class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Correo
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Correo
                                 Corporativo</label>
                             <input type="email" name="m365_correo" id="onb_m_correo" placeholder="correo@empresa.com.ni"
-                                class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400">
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition">
                         </div>
                         <div>
                             <label for="onb_m_lic"
-                                class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Tipo de
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Tipo de
                                 Licencia</label>
                             <select autocomplete="off" name="m365_licencia" id="onb_m_lic"
-                                class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400">
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition">
                                 <option value="Microsoft 365 Business Basic">M365 Business Basic</option>
                                 <option value="Microsoft 365 Business Standard" selected>M365 Business Standard</option>
                                 <option value="Microsoft 365 Business Premium">M365 Business Premium</option>
@@ -547,98 +524,87 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         </div>
                         <div>
                             <label for="onb_m_pass"
-                                class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Contraseña
+                                class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Contraseña
                                 de Correo</label>
                             <input type="password" name="m365_password" id="onb_m_pass"
                                 placeholder="Contraseña de la cuenta"
-                                class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-400">
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition">
                         </div>
                     </div>
                     <!-- Fecha de inicialización automática (hoy) -->
                     <input type="hidden" name="m365_fecha_init" value="<?= date('Y-m-d') ?>">
                     <input type="hidden" name="m365_ciclo" value="Mensual">
                 </div>
-            </div>
 
-            <!-- SECCIÓN 4: CREDENCIALES PERSONALES (GMAIL, CORREO, PIN, AG) -->
-            <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-key text-amber-400"></i> 4. Credenciales Personales del Colaborador
-                    </h4>
-                    <input type="checkbox" name="vincular_creds" id="chk_vin_creds" value="1"
-                        onchange="toggleOnboardingCreds()"
-                        class="h-4 w-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-400 bg-slate-100">
-                </div>
-
-                <div id="div-onboarding-creds" class="hidden space-y-4 pt-2 border-t border-slate-200">
+                <!-- PANEL 4: CREDENCIALES PERSONALES (OPCIONAL) -->
+                <div id="onb-panel-4" class="onb-panel hidden space-y-4">
+                    <div class="flex items-center gap-2 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3.5 py-2.5 text-xs text-slate-600">
+                        <i class="fa-solid fa-key text-amber-500 shrink-0"></i>
+                        <span><strong>Opcional:</strong> Registra aquí correo Gmail, PIN de Windows o contraseña del sistema AG si corresponde.</span>
+                    </div>
 
                     <!-- Gmail -->
                     <div>
-                        <p
-                            class="text-[11px] font-bold text-red-500 uppercase tracking-wider flex items-center gap-1 mb-2">
+                        <p class="text-[11px] font-bold text-rose-500 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                             <i class="fa-brands fa-google"></i> Gmail
                         </p>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label for="onb_gmail"
-                                    class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Correo
+                                    class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Correo
                                     Gmail</label>
                                 <input type="email" name="correo_gmail" id="onb_gmail"
                                     placeholder="colaborador@gmail.com"
-                                    class="w-full bg-slate-100 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-800 focus:outline-none focus:border-red-400">
+                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white transition">
                             </div>
                             <div>
                                 <label for="onb_pass_gmail"
-                                    class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Contraseña
+                                    class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Contraseña
                                     Gmail</label>
                                 <input type="password" name="pass_gmail" id="onb_pass_gmail"
                                     placeholder="Contraseña de Gmail"
-                                    class="w-full bg-slate-100 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-800 focus:outline-none focus:border-red-400">
+                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white transition">
                             </div>
                         </div>
                     </div>
 
-
-
                     <!-- PC / AG -->
-                    <div>
-                        <p
-                            class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 mb-2">
+                    <div class="pt-1 border-t border-slate-100">
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                             <i class="fa-solid fa-computer"></i> Acceso PC y Sistema AG
                         </p>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label for="onb_pc_pin"
-                                    class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">PIN
+                                    class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">PIN
                                     de PC</label>
                                 <input type="password" name="pc_pin" id="onb_pc_pin"
                                     placeholder="PIN numérico de Windows"
-                                    class="w-full bg-slate-100 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-800 focus:outline-none focus:border-slate-400">
+                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white transition">
                             </div>
                             <div>
                                 <label for="onb_pass_ag"
-                                    class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Contraseña
+                                    class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1.5">Contraseña
                                     AG / Sistema</label>
                                 <input type="password" name="pass_ag" id="onb_pass_ag"
                                     placeholder="Contraseña del sistema AG"
-                                    class="w-full bg-slate-100 border border-slate-200 rounded-xl py-2.5 px-4 text-sm text-slate-800 focus:outline-none focus:border-slate-400">
+                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white transition">
                             </div>
                         </div>
                     </div>
-
                 </div>
+
             </div>
 
-            <!-- Botones de Guardar / Cancelar -->
-            <div class="pt-2 flex gap-4">
+            <!-- Footer Fijo (Siempre visible en cualquier pestaña) -->
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center gap-3 shrink-0">
                 <button type="button" onclick="cerrarModal('modal-onboarding')"
-                    class="flex-1 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-800 font-semibold text-sm border border-slate-200 transition">
+                    class="flex-1 py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 font-semibold text-sm border border-slate-200 transition">
                     Cancelar
                 </button>
                 <button type="submit"
-                    class="flex-1 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">
-                    Completar Onboarding IT
+                    class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm tracking-wide shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-check"></i> Completar Onboarding IT
                 </button>
             </div>
         </form>
@@ -646,113 +612,87 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 </div>
 
 <script>
-    function abrirModal(id) {
-        const modal = document.getElementById(id);
-        modal.querySelectorAll('form').forEach(function (f) { f.reset(); });
-        modal.querySelectorAll('select').forEach(function (s) {
-            if (!s.closest('form')) s.selectedIndex = 0;
-        });
-        modal.classList.remove('hidden');
-    }
+    const onbTabIconColors = { 1: 'text-emerald-600', 2: 'text-blue-500', 3: 'text-sky-500', 4: 'text-amber-500' };
 
-    function cerrarModal(id) {
-        document.getElementById(id).classList.add('hidden');
-    }
+    function switchOnboardingTab(step) {
+        for (let i = 1; i <= 4; i++) {
+            const panel = document.getElementById('onb-panel-' + i);
+            const btn   = document.getElementById('onb-tab-' + i);
+            if (!panel || !btn) continue;
+            const icon = btn.querySelector('i');
+            const sub  = btn.querySelector('span:last-child');
 
-    function toggleOnboardingEq() {
-        const check = document.getElementById('chk_vin_eq');
-        const container = document.getElementById('div-onboarding-eq');
-        const eqSelect = document.getElementById('onb_eq');
-        const eqCond = document.getElementById('onb_eq_cond');
-
-        if (check.checked) {
-            container.classList.remove('hidden');
-            eqSelect.required = true;
-            eqCond.required = true;
-        } else {
-            container.classList.add('hidden');
-            eqSelect.required = false;
-            eqCond.required = false;
-            eqSelect.value = '';
-            eqCond.value = '';
+            if (i === step) {
+                panel.classList.remove('hidden');
+                btn.className = 'onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-xs';
+                if (sub) sub.className = 'text-[10px] font-medium opacity-90';
+                if (icon) icon.className = icon.className.replace(/text-[a-z]+-\d+|text-white/g, '').trim() + ' text-white';
+            } else {
+                panel.classList.add('hidden');
+                btn.className = 'onb-tab-btn px-3 py-2 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 border border-slate-200 bg-white text-slate-600 hover:bg-slate-100';
+                if (sub) sub.className = 'text-[10px] font-normal text-slate-400';
+                if (icon) icon.className = icon.className.replace(/text-[a-z]+-\d+|text-white/g, '').trim() + ' ' + (onbTabIconColors[i] || 'text-slate-400');
+            }
         }
     }
 
-    function toggleOnboardingM365() {
-        const check = document.getElementById('chk_vin_m365');
-        const container = document.getElementById('div-onboarding-m365');
-        const mCorreo = document.getElementById('onb_m_correo');
-        const mLic = document.getElementById('onb_m_lic');
-        const mDate = document.getElementById('onb_m_date');
-        const mPass = document.getElementById('onb_m_pass');
-
-        if (check.checked) {
-            container.classList.remove('hidden');
-            mCorreo.required = true;
-            mLic.required = true;
-            mDate.required = true;
-            mPass.required = true;
-        } else {
-            container.classList.add('hidden');
-            mCorreo.required = false;
-            mLic.required = false;
-            mDate.required = false;
-            mPass.required = false;
-            mCorreo.value = '';
-            mPass.value = '';
-            mDate.value = '<?= date('Y-m-d') ?>';
+    function validarOnboardingForm(form) {
+        const requiredIds = ['emp_nombre', 'emp_suc', 'emp_cargo', 'emp_depto'];
+        for (const id of requiredIds) {
+            const el = document.getElementById(id);
+            if (el && !el.value.trim()) {
+                switchOnboardingTab(1);
+                setTimeout(() => {
+                    el.focus();
+                    if (typeof el.reportValidity === 'function') el.reportValidity();
+                }, 30);
+                return false;
+            }
         }
-    }
-
-    function toggleOnboardingCreds() {
-        const check = document.getElementById('chk_vin_creds');
-        const container = document.getElementById('div-onboarding-creds');
-        if (check.checked) {
-            container.classList.remove('hidden');
-        } else {
-            container.classList.add('hidden');
-            ['onb_gmail', 'onb_pass_gmail', 'onb_correo', 'onb_pass_correo', 'onb_pc_pin', 'onb_pass_ag'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = '';
-            });
+        // Validar formato de correos opcionales si el usuario escribió alguno
+        const optionalEmails = [
+            { id: 'onb_m_correo', tab: 3 },
+            { id: 'onb_gmail', tab: 4 }
+        ];
+        for (const item of optionalEmails) {
+            const el = document.getElementById(item.id);
+            if (el && el.value.trim() && !el.checkValidity()) {
+                switchOnboardingTab(item.tab);
+                setTimeout(() => {
+                    el.focus();
+                    el.reportValidity();
+                }, 30);
+                return false;
+            }
         }
+        return true;
     }
 </script>
-
-<?php if ($ficha_empleado): ?>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const targetId = <?= (int) $ficha_empleado['id'] ?>;
-            const allEmps = <?= json_encode($empleados, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-            const empFound = allEmps.find(e => parseInt(e.id) === targetId);
-            if (empFound) {
-                verFicha360(empFound);
-            }
-        });
-    </script>
-<?php endif; ?>
 
 <script>
     function abrirModal(id) {
         const modal = document.getElementById(id);
-        const isEditOrDetail = id.includes('edit') || id.includes('det') || id.includes('ficha');
+        if (!modal) return;
+        const isEditOrDetail = id.includes('edit') || id.includes('det') || id.includes('ficha') || id.includes('baja');
         if (!isEditOrDetail) {
-            // Reset all forms inside the modal to prevent browser-cached values
             modal.querySelectorAll('form').forEach(function (f) { f.reset(); });
-            // Reset standalone selects (not in forms) to their first option
             modal.querySelectorAll('select').forEach(function (s) {
                 if (!s.closest('form')) s.selectedIndex = 0;
             });
+            if (id === 'modal-onboarding') {
+                switchOnboardingTab(1);
+            }
         }
         modal.classList.remove('hidden');
     }
 
     function cerrarModal(id) {
-        document.getElementById(id).classList.add('hidden');
+        const modal = document.getElementById(id);
+        if (modal) modal.classList.add('hidden');
     }
 
-    const equiposDisponibles = <?= json_encode($equipos_disponibles, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const m365Disponibles = <?= json_encode($m365_disponibles, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const equiposDisponibles = <?= json_encode($equipos_disponibles, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const m365Disponibles = <?= json_encode($m365_disponibles, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 
     function abrirEditarEmpleado(emp) {
         document.getElementById('edit_emp_id').value = emp.id || '';
@@ -823,25 +763,21 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         }
 
 
-        // Popular Cuenta Microsoft 365
+        // Popular Cuenta Microsoft 365 (solo asignación/desvinculación)
         const m365ActualContainer = document.getElementById('edit_emp_m365_actual_container');
         const m365CorreoText = document.getElementById('edit_emp_m365_correo_text');
-        const m365LicText = document.getElementById('edit_emp_m365_lic_text');
         const m365Badge = document.getElementById('edit_emp_m365_badge');
         const chkDesasigM365 = document.getElementById('edit_emp_desasignar_m365');
         const m365Select = document.getElementById('edit_emp_m365_id');
-        const nuevaM365Div = document.getElementById('edit_emp_nueva_m365_div');
 
         if (chkDesasigM365) chkDesasigM365.checked = false;
-        if (nuevaM365Div) nuevaM365Div.classList.add('hidden');
 
         if (emp.correo_m365) {
             if (m365ActualContainer) m365ActualContainer.classList.remove('hidden');
             if (m365CorreoText) m365CorreoText.innerText = emp.correo_m365;
-            if (m365LicText) m365LicText.innerText = emp.licencia_m365 || 'Licencia Activa';
             if (m365Badge) {
                 m365Badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
-                m365Badge.innerText = 'Activa';
+                m365Badge.innerText = 'Vinculada';
             }
         } else {
             if (m365ActualContainer) m365ActualContainer.classList.add('hidden');
@@ -851,17 +787,17 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
             }
         }
 
-        // Popular select de M365 disponibles
+        // Popular select de cuentas M365 huérfanas/disponibles
         if (m365Select) {
-            m365Select.innerHTML = '<option value="">-- ' + (emp.correo_m365 ? 'Mantener cuenta actual' : 'Sin asignar / Seleccionar cuenta libre...') + ' --</option>';
+            m365Select.innerHTML = '<option value="">-- Asignar cuenta M365 disponible --</option>';
 
             if (typeof m365Disponibles !== 'undefined' && m365Disponibles.length > 0) {
                 const optGroup = document.createElement('optgroup');
-                optGroup.label = 'Cuentas M365 Disponibles en Pool (' + m365Disponibles.length + ')';
+                optGroup.label = 'Cuentas M365 disponibles (' + m365Disponibles.length + ')';
                 m365Disponibles.forEach(m => {
                     const opt = document.createElement('option');
                     opt.value = m.id;
-                    opt.innerText = `${m.correo} (${m.licencia_tipo || 'Standard'})`;
+                    opt.innerText = m.correo;
                     optGroup.appendChild(opt);
                 });
                 m365Select.appendChild(optGroup);
@@ -894,6 +830,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 
         <form autocomplete="off" action="guardar.php?action=editar" method="POST"
             class="p-6 overflow-y-auto custom-scrollbar space-y-6">
+            <?= csrf_field() ?>
             <input type="hidden" name="id" id="edit_emp_id">
 
             <div class="space-y-4">
@@ -974,8 +911,8 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                 </div>
             </div>
 
-            <!-- ASIGNACIÓN / GESTIÓN DE CUENTA MICROSOFT 365 -->
-            <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-4">
+            <!-- ASIGNACIÓN DE CUENTA MICROSOFT 365 (SOLO VINCULACIÓN) -->
+            <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-3.5">
                 <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                     <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
                         <i class="fa-solid fa-cloud text-emerald-500"></i> Cuenta Microsoft 365
@@ -986,34 +923,37 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                 </div>
 
                 <div id="edit_emp_m365_actual_container"
-                    class="hidden bg-emerald-50/60 p-3 rounded-xl border border-emerald-200/80 flex items-center justify-between">
-                    <div>
-                        <span class="text-xs font-bold text-slate-800 block" id="edit_emp_m365_correo_text">--</span>
-                        <span class="text-[11px] text-emerald-700 font-medium" id="edit_emp_m365_lic_text">--</span>
+                    class="hidden bg-white p-3 rounded-xl border border-emerald-200 flex items-center justify-between gap-3">
+                    <div class="text-xs text-slate-600 truncate">
+                        <span class="font-semibold text-slate-500">Cuenta Actual:</span>
+                        <span class="font-bold font-mono text-slate-800 ml-1" id="edit_emp_m365_correo_text">--</span>
                     </div>
                     <label
-                        class="flex items-center gap-1.5 text-xs text-rose-500 font-semibold cursor-pointer hover:text-rose-700 transition bg-white px-2.5 py-1 rounded-lg border border-rose-200">
+                        class="inline-flex items-center gap-1.5 text-[11px] text-rose-600 font-bold cursor-pointer bg-rose-50 hover:bg-rose-100 transition px-2.5 py-1.5 rounded-lg border border-rose-200 shrink-0 select-none">
                         <input type="checkbox" name="desasignar_m365" id="edit_emp_desasignar_m365" value="1"
-                            class="rounded text-rose-500 focus:ring-rose-400">
+                            class="rounded text-rose-600 focus:ring-rose-400 h-3.5 w-3.5">
+                        <i class="fa-solid fa-link-slash text-[10px]"></i>
                         <span>Desvincular</span>
                     </label>
                 </div>
 
                 <div id="edit_emp_m365_select_container">
-                    <div class="flex items-center justify-between mb-2">
-                        <label for="edit_emp_m365_id"
-                            class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Asignar o
-                            Cambiar Cuenta M365 (Disponible)</label>
-                        <a href="../credenciales/index.php?tab=m365" target="_blank"
-                            class="text-[11px] text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 transition">
-                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Administrar Licencias
-                        </a>
-                    </div>
                     <select autocomplete="off" name="m365_id" id="edit_emp_m365_id"
-                        class="w-full bg-white border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-cyan-400">
-                        <option value="">-- Mantener actual / Sin cambios --</option>
+                        class="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3.5 text-sm text-slate-800 focus:outline-none focus:border-cyan-400">
+                        <option value="">-- Asignar cuenta M365 disponible --</option>
                     </select>
                 </div>
+
+                <p class="text-[11px] text-slate-400 flex items-center gap-1.5 leading-relaxed">
+                    <i class="fa-solid fa-circle-info text-slate-400 shrink-0"></i>
+                    <span>
+                        Para editar el ciclo de pago o tipo de licencia, ve al módulo de
+                        <a href="../credenciales/index.php?tab=m365"
+                            class="font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-2">
+                            Microsoft 365
+                        </a>.
+                    </span>
+                </p>
             </div>
 
             <!-- CREDENCIALES PERSONALES -->
@@ -1079,23 +1019,32 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
     <div
         class="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-fade-in">
 
-        <!-- Header -->
+        <!-- Header (Datos Personales) -->
         <div
-            class="p-6 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-3">
+            class="p-6 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
                 <div class="h-12 w-12 rounded-2xl bg-violet-100 border border-violet-300 text-violet-700 flex items-center justify-center text-xl font-extrabold shrink-0"
                     id="f360_initials">C</div>
-                <div>
-                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                        <span id="f360_nombre">Colaborador</span>
+                <div class="min-w-0">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2 truncate">
+                        <span id="f360_nombre" class="truncate">Colaborador</span>
                     </h3>
-                    <p class="text-xs text-slate-500 font-medium" id="f360_info">Cargo · Departamento · Sucursal</p>
+                    <p class="text-xs text-slate-500 font-medium truncate" id="f360_info">Cargo · Departamento · Sucursal</p>
                 </div>
             </div>
-            <button onclick="cerrarModal('modal-ficha-360')"
-                class="h-9 w-9 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition text-lg">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button"
+                    onclick="cerrarModal('modal-ficha-360'); if (window.currentEmp360) abrirEditarEmpleado(window.currentEmp360);"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold transition shadow-xs"
+                    title="Editar datos personales, equipo o credenciales">
+                    <i class="fa-solid fa-pen text-[11px]"></i>
+                    <span>Editar Datos</span>
+                </button>
+                <button type="button" onclick="cerrarModal('modal-ficha-360')"
+                    class="h-9 w-9 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
         </div>
 
         <!-- Body scrollable -->
@@ -1108,13 +1057,21 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 
             <!-- BLOQUE 2: CUENTA MICROSOFT 365 -->
             <div id="f360_bloque_m365" class="border border-emerald-200 rounded-2xl overflow-hidden">
-                <div class="bg-emerald-50 px-4 py-2.5 flex items-center gap-2 border-b border-emerald-200">
-                    <i class="fa-solid fa-cloud text-emerald-600 text-sm"></i>
-                    <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Cuenta Microsoft
-                        365</span>
-                    <span
-                        class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200"
-                        id="f360_m365_estado">Activa</span>
+                <div class="bg-emerald-50 px-4 py-2.5 flex items-center justify-between gap-2 border-b border-emerald-200">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-cloud text-emerald-600 text-sm"></i>
+                        <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Cuenta Microsoft 365</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200"
+                            id="f360_m365_estado">Activa</span>
+                    </div>
+                    <button type="button" id="f360_btn_gestionar_m365"
+                        onclick="irAGestionarLicenciaM365()"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-200 text-emerald-700 text-[11px] font-bold transition shadow-2xs"
+                        title="Abrir y editar esta licencia en Microsoft 365">
+                        <i class="fa-solid fa-sliders text-[10px]"></i>
+                        <span>Gestionar Licencia</span>
+                    </button>
                 </div>
                 <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-white">
                     <div>
@@ -1173,11 +1130,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 
         <!-- Footer -->
         <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
-            <button type="button"
-                onclick="cerrarModal('modal-ficha-360'); if (window.currentEmp360) abrirEditarEmpleado(window.currentEmp360);"
-                class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-2">
-                <i class="fa-solid fa-pen"></i> Editar Colaborador
-            </button>
+            <span class="text-[11px] text-slate-400">Centro de mando 360° del colaborador</span>
             <button type="button" onclick="cerrarModal('modal-ficha-360')"
                 class="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition shadow-sm">
                 Cerrar
@@ -1308,6 +1261,24 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         }
     }
 
+    function irAGestionarLicenciaM365() {
+        const emp = window.currentEmp360;
+        cerrarModal('modal-ficha-360');
+        if (emp && emp.m365_id) {
+            window.location.href = '../credenciales/index.php?tab=m365&edit_m365=' + encodeURIComponent(emp.m365_id);
+        } else {
+            window.location.href = '../credenciales/index.php?tab=m365';
+        }
+    }
+
+    function irAVerEquipoInventario(serial) {
+        cerrarModal('modal-ficha-360');
+        const q = (serial || '').trim();
+        window.location.href = q
+            ? '../equipos/index.php?search=' + encodeURIComponent(q)
+            : '../equipos/index.php';
+    }
+
     function verFicha360(emp) {
         window.currentEmp360 = emp;
 
@@ -1324,8 +1295,14 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
             equipos.forEach((eq, idx) => {
                 let iconClass = 'fa-laptop';
                 const t = (eq.tipo || '').toLowerCase();
+                const esCelular = t.includes('celular') || t.includes('móvil') || t.includes('movil') || t.includes('teléfono') || t.includes('telefono') || t.includes('tablet');
+                const esComputadora = !esCelular && (
+                    t.includes('laptop') || t.includes('desktop') || t.includes('computadora') ||
+                    t.includes('pc') || t.includes('all-in-one') || t.includes('workstation') ||
+                    t.includes('servidor') || t.includes('server')
+                );
                 if (t.includes('desktop') || t.includes('computadora')) iconClass = 'fa-desktop';
-                else if (t.includes('celular') || t.includes('móvil') || t.includes('movil')) iconClass = 'fa-mobile-screen-button';
+                else if (esCelular) iconClass = 'fa-mobile-screen-button';
                 else if (t.includes('servidor') || t.includes('server')) iconClass = 'fa-server';
                 else if (t.includes('impresora')) iconClass = 'fa-print';
 
@@ -1334,30 +1311,42 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 
                 const eqDiv = document.createElement('div');
                 eqDiv.className = 'border border-cyan-200 rounded-2xl overflow-hidden shadow-sm';
+                const eqSearchKey = eq.service_tag_sn || (eq.marca + ' ' + eq.modelo).trim();
                 eqDiv.innerHTML = `
-                    <div class="bg-cyan-50 px-4 py-2.5 flex items-center justify-between border-b border-cyan-200">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid ${iconClass} text-cyan-600 text-sm"></i>
+                    <div class="bg-cyan-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-cyan-200">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid ${iconClass} text-cyan-600 text-sm shrink-0"></i>
                             <span class="text-xs font-bold text-cyan-800 uppercase tracking-wider">${escapeHtml(eq.tipo || 'Equipo')}</span>
-                            <span class="text-xs font-bold text-slate-800">• ${escapeHtml(eq.marca || '')} ${escapeHtml(eq.modelo || '')}</span>
+                            <span class="text-xs font-bold text-slate-800 truncate">• ${escapeHtml(eq.marca || '')} ${escapeHtml(eq.modelo || '')}</span>
                         </div>
-                        <span class="text-[11px] font-mono text-cyan-700 bg-cyan-100 px-2 py-0.5 rounded-full font-bold">
-                            S/N: ${escapeHtml(eq.service_tag_sn || 'Sin Serial')}
-                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[11px] font-mono text-cyan-700 bg-cyan-100 px-2 py-0.5 rounded-full font-bold">
+                                S/N: ${escapeHtml(eq.service_tag_sn || 'Sin Serial')}
+                            </span>
+                            <button type="button"
+                                onclick="irAVerEquipoInventario('${escapeHtml(eqSearchKey)}')"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-cyan-100/70 border border-cyan-200 text-cyan-700 text-[11px] font-bold transition shadow-2xs"
+                                title="Ver este equipo filtrado en el Inventario">
+                                <i class="fa-solid fa-boxes-stacked text-[10px]"></i>
+                                <span>Ver en Inventario</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="p-4 grid grid-cols-2 md:grid-cols-3 gap-3 text-xs bg-white">
                         <div>
-                            <span class="text-[11px] text-slate-400 block font-semibold">Procesador</span>
+                            <span class="text-[11px] text-slate-400 block font-semibold">${esCelular ? 'Chip / Procesador' : 'Procesador'}</span>
                             <span class="font-medium text-slate-700 block mt-0.5">${escapeHtml(eq.procesador || 'N/A')}</span>
                         </div>
                         <div>
-                            <span class="text-[11px] text-slate-400 block font-semibold">RAM / Disco</span>
+                            <span class="text-[11px] text-slate-400 block font-semibold">${esCelular ? 'RAM / Almacenamiento' : 'RAM / Disco'}</span>
                             <span class="font-medium text-slate-700 block mt-0.5">${escapeHtml(eq.ram || 'N/A')} / ${escapeHtml(eq.disco || 'N/A')}</span>
                         </div>
+                        ${!esCelular ? `
                         <div>
                             <span class="text-[11px] text-slate-400 block font-semibold">Dirección IP</span>
                             <span class="font-mono text-slate-700 block mt-0.5">${escapeHtml(eq.ip_direccion || 'Sin IP asignada')}</span>
-                        </div>
+                        </div>` : ''}
+                        ${esComputadora ? `
                         <div>
                             <span class="text-[11px] text-slate-400 block font-semibold">Acceso a Windows</span>
                             <span class="font-bold text-indigo-600 block mt-0.5"><i class="fa-brands fa-windows text-blue-500"></i> Azure AD / PIN</span>
@@ -1370,7 +1359,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                                 <button type="button" onclick="toggleFieldPass('f360_eq_pin_${idx}','f360_eq_pin_ico_${idx}')" class="text-slate-400 hover:text-cyan-600 p-0.5" title="Revelar PIN"><i class="fa-solid fa-eye text-xs" id="f360_eq_pin_ico_${idx}"></i></button>
                                 <button type="button" onclick="copiarFieldPassSafe('f360_eq_pin_${idx}', this)" class="text-slate-400 hover:text-cyan-600 p-0.5" title="Copiar PIN"><i class="fa-regular fa-copy text-xs"></i></button>
                             </div>` : `<span class="font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block mt-0.5">No registrado</span>`}
-                        </div>
+                        </div>` : ''}
                         ${eq.usuario_local ? `
                         <div>
                             <span class="text-[11px] text-slate-400 block font-semibold">Usuario Local Admin</span>
@@ -1379,12 +1368,12 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                         <div class="col-span-2">
                             <span class="text-[11px] text-slate-400 block font-semibold mb-1">Contraseña Local Admin</span>
                             <div class="flex items-center gap-2">
-                                <input type="password" readonly id="${eqPassId}" value="${eq.tiene_password || eq.eq_pass_cifrado ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.cred_eq_id || ''}" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
+                                <input type="password" readonly id="${eqPassId}" value="${eq.tiene_password ? '••••••••' : ''}" data-tipo="equipo" data-id="${eq.cred_eq_id || ''}" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono flex-1 text-slate-800">
                                 <button type="button" onclick="toggleFieldPass('${eqPassId}','${eqPassIcoId}')" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-solid fa-eye" id="${eqPassIcoId}"></i></button>
                                 <button type="button" onclick="copiarFieldPassSafe('${eqPassId}', this)" class="px-2 py-1 rounded bg-slate-200 text-slate-600 text-xs"><i class="fa-regular fa-copy"></i></button>
                             </div>
                         </div>` : ''}
-                        ${eq.tiene_bitlocker || eq.clave_bitlocker ? `
+                        ${eq.tiene_bitlocker ? `
                         <div class="col-span-2 md:col-span-3 pt-2 border-t border-slate-100">
                             <span class="text-[11px] text-slate-400 block font-semibold">Clave BitLocker de Recuperación</span>
                             <div class="flex items-center gap-2 mt-0.5">
@@ -1620,16 +1609,21 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         <div class="flex gap-3 w-full">
             <button type="button" onclick="cerrarModal('modal-baja-empleado')"
                 class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">Cancelar</button>
-            <a id="btn_confirmar_baja_emp" href="#"
-                class="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí,
-                dar de baja</a>
+            <form id="form_confirmar_baja_emp" method="POST" action="guardar.php" class="flex-1 m-0">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="baja">
+                <input type="hidden" name="id" id="baja_emp_id" value="">
+                <button type="submit" id="btn_confirmar_baja_emp"
+                    class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí,
+                    dar de baja</button>
+            </form>
         </div>
     </div>
 </div>
 
 <script>
-    function confirmarBajaEmpleado(url) {
-        document.getElementById('btn_confirmar_baja_emp').href = url;
+    function confirmarBajaEmpleado(empId) {
+        document.getElementById('baja_emp_id').value = empId || '';
         abrirModal('modal-baja-empleado');
     }
     // Track which select triggered the "new sucursal" modal
@@ -1801,6 +1795,16 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                 counterEl: '#countVisibles'
             });
             window.paginadorEmpleados = paginadorEmpleados;
+        }
+
+        // Si vino ?sucursal_id=X o ?buscar=... en la URL, aplicar el filtro automáticamente
+        const sucSel = document.getElementById('filterSucursal');
+        const txtInp = document.getElementById('filterText');
+        if (txtInp && txtInp.value.trim()) {
+            toggleClearBtn('filterText', 'btn_clear_empleado');
+        }
+        if ((sucSel && sucSel.value) || (txtInp && txtInp.value.trim())) {
+            aplicarFiltros();
         }
     }
 

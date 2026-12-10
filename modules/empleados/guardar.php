@@ -4,19 +4,22 @@
  * Realiza el alta consolidada en transacciones y procesa bajas
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../../config/security.php';
 require_once __DIR__ . '/../../config/helpers.php';
 
-// Validar sesión activa
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
+// Validar método estricto POST, sesión activa y token CSRF
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die('Método no permitido. Solo se acepta POST.');
 }
 
+require_login();
+csrf_require();
+
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
+$action = $_POST['action'] ?? ($_GET['action'] ?? '');
 
 
 try {
@@ -57,8 +60,8 @@ try {
             $pc_pin_enc      = !empty($pc_pin_raw)      ? Security::encrypt($pc_pin_raw)      : null;
             $pass_ag_enc     = !empty($pass_ag_raw)     ? Security::encrypt($pass_ag_raw)     : null;
 
-            $vincular_equipo = isset($_POST['vincular_equipo']) ? 1 : 0;
-            $vincular_m365   = isset($_POST['vincular_m365'])   ? 1 : 0;
+            $vincular_equipo = !empty($_POST['equipo_id']) ? 1 : 0;
+            $vincular_m365   = !empty(trim($_POST['m365_correo'] ?? '')) ? 1 : 0;
 
             // Iniciar Transacción Atómica
             $db->beginTransaction();
@@ -87,7 +90,7 @@ try {
             // B. Si se seleccionó Vincular Equipo
             if ($vincular_equipo && !empty($_POST['equipo_id'])) {
                 $equipo_id = (int)$_POST['equipo_id'];
-                $condicion_entrega = trim($_POST['condicion_entrega']);
+                $condicion_entrega = trim($_POST['condicion_entrega'] ?? '') ?: 'Buen Estado';
                 $fecha_entrega = date('Y-m-d');
 
                 // Insertar asignación
@@ -454,23 +457,23 @@ try {
             exit;
         }
 
-    } else {
-        // Acciones GET
-        
-        // 2. Dar de baja a un empleado y liberar sus activos vinculados
+        // 2. Dar de baja a un empleado y liberar sus activos vinculados (Exclusivo POST + CSRF)
         if ($action === 'baja') {
-            $id = (int)$_GET['id'];
+            $id = (int) ($_POST['id'] ?? 0);
+            if ($id <= 0) {
+                $_SESSION['flash_error'] = "Identificador de colaborador inválido.";
+                header('Location: index.php');
+                exit;
+            }
 
             $db->beginTransaction();
 
             // A. Liberar todos los equipos asignados actualmente a este empleado
-            // Obtener asignaciones activas
             $stmt_asig_get = $db->prepare("SELECT id, equipo_id FROM asignaciones WHERE empleado_id = ? AND fecha_devolucion IS NULL");
             $stmt_asig_get->execute([$id]);
             $asigs_activas = $stmt_asig_get->fetchAll();
 
             foreach ($asigs_activas as $asig) {
-                // Cerrar la asignación
                 $stmt_asig_up = $db->prepare("
                     UPDATE asignaciones 
                     SET fecha_devolucion = CURDATE(), 
@@ -479,7 +482,6 @@ try {
                 ");
                 $stmt_asig_up->execute([$asig['id']]);
 
-                // Regresar el equipo a 'Disponible'
                 $stmt_eq_up = $db->prepare("UPDATE equipos SET estado = 'Disponible' WHERE id = ?");
                 $stmt_eq_up->execute([$asig['equipo_id']]);
             }
@@ -494,13 +496,17 @@ try {
 
             $db->commit();
 
+            $_SESSION['flash_success'] = "Colaborador dado de baja correctamente y recursos liberados.";
             header('Location: index.php');
             exit;
         }
     }
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
     }
-    die("Error procesando Onboarding de Colaborador: " . $e->getMessage());
+    error_log("Error crítico en empleados/guardar.php: " . $e->getMessage());
+    $_SESSION['flash_error'] = "Ocurrió un error interno procesando la operación. Contacte a IT.";
+    header('Location: index.php');
+    exit;
 }

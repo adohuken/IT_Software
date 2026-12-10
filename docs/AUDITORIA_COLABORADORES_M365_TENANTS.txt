@@ -1,0 +1,304 @@
+================================================================================
+AUDITORÍA EXHAUSTIVA Y COMPARATIVA DE MÓDULOS
+Módulos analizados:
+  1. Colaboradores (modules/empleados/)
+  2. Microsoft 365 & Licencias (modules/credenciales/?tab=m365)
+  3. Tenants Cloud (modules/credenciales/?tab=tenants)
+Fecha: 2026-12-09
+Sistema: Gestión IT (c:\xampp\htdocs\IT_Software)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. RESUMEN EJECUTIVO
+--------------------------------------------------------------------------------
+Los módulos "Colaboradores" y "Microsoft 365 & Licencias" (junto con "Tenants
+Cloud", recién promovido al menú lateral principal en includes/header.php)
+cubren la sección "Personal & Cuentas" del sistema.
+
+Aunque funcionalmente se complementan, la auditoría reveló:
+  - Un volumen crítico de código muerto (>55%, ~2,000 líneas) y consultas SQL
+    innecesarias en modules/credenciales/index.php (3,610 líneas / 216 KB).
+  - Funciones JavaScript y modales HTML duplicados en ambos módulos.
+  - Diferencias importantes en seguridad (credenciales/guardar.php ya exige
+    POST + CSRF, mientras empleados/guardar.php aún acepta GET para bajas y
+    carece de csrf_require()).
+  - Desconexión de filtros desde el Dashboard (?sucursal_id=X no se aplica al
+    cargar empleados/index.php) e inconsistencias en nombres de empresa en M365.
+  - Serialización innecesaria de cadenas cifradas (sod:...) dentro de atributos
+    onclick/json_encode en el DOM.
+
+--------------------------------------------------------------------------------
+2. INVENTARIO DE ARCHIVOS Y MÉTRICAS BASE
+--------------------------------------------------------------------------------
+A. Módulo Colaboradores:
+   - Vista principal : modules/empleados/index.php   (1,816 líneas | ~106 KB)
+   - Controlador     : modules/empleados/guardar.php (~506 líneas  | ~25 KB)
+   - Ruta de acceso  : modules/empleados/index.php
+
+B. Módulo Microsoft 365 & Licencias / Tenants Cloud:
+   - Vista principal : modules/credenciales/index.php   (3,615 líneas | ~216 KB)
+   - Controlador     : modules/credenciales/guardar.php (~883 líneas  | ~42 KB)
+   - Rutas de acceso :
+       * M365    -> modules/credenciales/index.php?tab=m365
+       * Tenants -> modules/credenciales/index.php?tab=tenants (ya en menú
+                    principal bajo "Personal & Cuentas")
+
+--------------------------------------------------------------------------------
+3. QUÉ SE VISUALIZA EN CADA MÓDULO (DETALLE PANTALLA POR PANTALLA)
+--------------------------------------------------------------------------------
+
+3.1. COLABORADORES (modules/empleados/index.php)
+------------------------------------------------
+[Encabezado y Acción Principal]
+  - Título: "Colaboradores & Onboarding IT"
+  - Botón principal: "Iniciar Onboarding IT" -> abre #modal-onboarding
+
+[Panel de Filtros (5 filtros combinados en cliente)]
+  1. Buscador General (nombre, cargo, depto, empresa, sucursal, equipo, M365)
+  2. Empresa (catálogo real de tabla `empresas`)
+  3. Sucursal / Sede (agrupada en <optgroup> por empresa)
+  4. Área / Departamento (DISTINCT departamento de `empleados`)
+  5. Recursos Vinculados:
+       - Con Equipo Asignado / Sin Equipo Asignado
+       - Con Cuenta M365 / Sin Cuenta M365
+  - Botón "Limpiar Filtros" + contador "Mostrando X de Y colaboradores"
+
+[Columnas de la Tabla #tablaEmpleados (con paginación TablePaginator)]
+  1. Colaborador        : Avatar inicial + nombre completo
+  2. Cargo / Área       : Cargo + departamento
+  3. Sucursal           : Nombre de sucursal
+  4. Equipo Vinculado   : Pill con cantidad de equipos activos + tooltip con
+                          marca/modelo/SN (o enlace "Sin equipos" a Equipos)
+  5. Cuenta M365 Activa : Correo M365 + tipo de licencia (o enlace "Sin M365"
+                          hacia modules/credenciales/index.php?tab=m365)
+  6. Acciones           :
+       - Ver Ficha 360° Integral (icono carnet)
+       - Editar Empleado (icono lápiz)
+       - Dar de Baja Colaborador (icono usuario menos)
+  * Clic en la fila completa abre automáticamente el modal Ficha 360°.
+
+[Modales Activos en Colaboradores]
+  1. #modal-onboarding:
+       - Alta de colaborador (nombre, empresa/sucursal con opción "+ Nueva
+         sucursal", cargo, departamento)
+       - Vinculación opcional de equipo disponible
+       - Creación/vinculación opcional de cuenta M365
+       - Registro opcional de credenciales personales (Gmail, PC PIN, Pass AG,
+         Correo corporativo)
+  2. #modal-editar-empleado:
+       - Edición de datos generales (nombre, sucursal, cargo, departamento)
+       - Desasignación (checkboxes) y asignación de nuevos equipos disponibles
+       - Vinculación / desvinculación de cuenta M365 disponible
+       - Actualización segura de PC PIN, Pass AG, Correo Gmail y Pass Gmail
+         (conservar contraseña existente si el campo queda vacío)
+  3. #modal-ficha-360 (Ficha 360° Integral):
+       - Bloque 1: Hardware asignado (especificaciones, IP, S/N, PIN PC,
+         Usuario/Contraseña Admin Local y BitLocker) o Terminal Remoto
+       - Bloque 2: Cuenta Microsoft 365 activa (correo, licencia, ciclo,
+         renovación y contraseña con ojo + copiar vía api/reveal.php)
+       - Bloque 3: Cuentas Personales (Gmail, PC PIN, Pass AG) con revelado y
+         copiado seguro bajo demanda vía api/reveal.php + X-CSRF-TOKEN
+  4. #modal-nueva-sucursal:
+       - Creación rápida inline de sucursal vinculada a una empresa
+  5. #modal-baja-empleado:
+       - Confirmación de baja del colaborador
+
+[Acciones en modules/empleados/guardar.php]
+  - onboard    : Alta integral transaccional (empleado + equipo + M365 + creds)
+  - editar     : Actualización integral (conservando contraseñas si vienen vacías)
+  - import_csv : Carga masiva de personal desde CSV/XLSX
+  - baja       : Baja de empleado (marca inactivo, cierra asignaciones, libera
+                 equipos y desvincula M365)
+
+--------------------------------------------------------------------------------
+
+3.2. MICROSOFT 365 & LICENCIAS (modules/credenciales/index.php?tab=m365)
+------------------------------------------------------------------------
+[Encabezado y Acción Principal]
+  - Título: "Microsoft 365 & Licencias Corporativas"
+  - Botón principal: "Nueva Cuenta M365" -> abre #modal-m365
+
+[Barra de Pestañas Interna]
+  - "Microsoft 365 & Licencias" (?tab=m365)
+  - "Fichas 360° en Colaboradores" (enlace directo a ../empleados/index.php)
+  - "Tenants Cloud" (?tab=tenants)
+
+[Panel de Filtros (2 filtros)]
+  1. Buscador de texto (correo, colaborador, cargo, empresa, licencia)
+  2. Filtro por Empresa (SELECT DISTINCT nombre FROM empresas)
+  * NO incluye filtro por Sucursal, Estado (Activa/Suspendida/Eliminada),
+    Tipo de Licencia ni cuentas "Sin Asignar".
+
+[Columnas de la Tabla M365 (con paginación #paginacionCredenciales)]
+  1. #                     : Numeración secuencial
+  2. Usuario               : Nombre del colaborador asignado o "Sin Asignar"
+  3. Cargo                 : Cargo o departamento del colaborador
+  4. Empresa               : Nombre de empresa (JOIN o deducción por dominio)
+  5. Cuenta M365 (Correo)  : Correo electrónico corporativo
+  6. Contraseña            : Enmascarada (••••••••) + botones revelar y copiar
+                             vía api/reveal.php
+  7. Estado                : Badge (Activa / Suspendida / Eliminada)
+  8. Acciones              : Editar (#modal-edit-m365) y Eliminar (POST + CSRF)
+  * Clic en la fila abre #modal-det-m365 (Detalle M365: correo, licencia,
+    empleado, empresa, cargo, estado, ciclo, fecha inicio, próximo pago,
+    contraseña revelable y lista de equipos asignados al colaborador).
+
+--------------------------------------------------------------------------------
+
+3.3. TENANTS CLOUD (modules/credenciales/index.php?tab=tenants)
+---------------------------------------------------------------
+[Ubicación en Navegación]
+  - Promovido al menú lateral principal (includes/header.php) bajo la sección
+    "Personal & Cuentas", con icono fa-building-columns y título propio
+    "Tenants Cloud Corporativos".
+
+[Encabezado y Acción Principal]
+  - Título: "Tenants Cloud Corporativos"
+  - Botón principal: "Nuevo Tenant" -> abre #modal-tenant
+
+[Columnas de la Tabla Tenants (con paginación #paginacionTenants)]
+  1. #                       : Numeración secuencial
+  2. Empresa                 : Empresa propietaria del tenant
+  3. Nombre Tenant / Dominio : Nombre del tenant + dominio principal
+  4. Correo Admin            : Cuenta administradora del tenant
+  5. Contraseña              : Enmascarada + revelar y copiar vía api/reveal.php
+  6. Portal / Tenant ID      : Enlace externo al portal + UUID Tenant ID
+  7. Descripción             : Notas descriptivas
+  8. Estado                  : Activo / En Configuración / Mantenimiento / Inactivo
+  9. Acciones                : Editar (#modal-tenant) y Eliminar (POST + CSRF)
+
+--------------------------------------------------------------------------------
+4. MATRIZ COMPARATIVA DIRECTA
+--------------------------------------------------------------------------------
+Característica                 | Colaboradores         | M365 & Licencias      | Tenants Cloud
+-------------------------------|-----------------------|-----------------------|----------------------
+Enfoque principal              | Personas y sus activos| Licencias y cobranza  | Administración Tenant
+Ve cuentas M365 "Sin Asignar"  | NO                    | SÍ                    | N/A
+Ve cuentas M365 Suspendidas    | NO (solo Activas)     | SÍ                    | N/A
+Crea/Edita contraseñas M365    | Solo en Onboarding    | SÍ (crear y editar)   | Contraseña admin
+Edita ciclo/fechas pago M365   | NO                    | SÍ                    | N/A
+Elimina licencias M365         | NO (solo desvincula)  | SÍ                    | Elimina tenant
+Gestiona hardware (Equipos)    | SÍ (asigna/libera)    | Solo lectura en modal | NO
+Gestiona Gmail/PC PIN/Pass AG  | SÍ (CRUD + Ficha 360) | NO (redirigido)       | NO
+Filtros disponibles            | 5 filtros avanzados   | 2 filtros básicos     | 2 filtros básicos
+Soporta ?sucursal_id= en URL   | NO (bug)              | NO                    | N/A
+POST + CSRF en guardar.php     | PENDIENTE (Fase 2)    | SÍ (ya aplicado)      | SÍ (ya aplicado)
+Código muerto interno          | Bajo (~100 líneas)    | MUY ALTO (~2,000 lín.)| Comparte archivo M365
+
+--------------------------------------------------------------------------------
+5. SOLAPAMIENTOS Y DUPLICIDADES DETECTADAS
+--------------------------------------------------------------------------------
+1. Asignación de licencias M365 a colaboradores:
+   - Se puede vincular/desvincular desde Editar Colaborador (empleados) Y desde
+     Editar M365 (credenciales). Ambos actualizan `cuentas_m365.empleado_id`.
+   - Conclusión: Solapamiento sano si se mantiene sincronizado, pero conviene
+     dejar claro que la gestión de ciclo/estado/contraseña de M365 vive en M365.
+
+2. Visualización de Equipos + M365 del colaborador:
+   - Aparece tanto en Ficha 360° (empleados) como en Detalle M365 (credenciales).
+   - Diferencia: Ficha 360° solo muestra la primera M365 `Activa`; Detalle M365
+     muestra la cuenta seleccionada sin importar si está Suspendida o Eliminada.
+
+3. Pestaña redundante en Credenciales:
+   - "Fichas 360° en Colaboradores" dentro de modules/credenciales/index.php es
+     solo un enlace hacia modules/empleados/index.php, duplicando el menú lateral.
+
+--------------------------------------------------------------------------------
+6. HALLAZGOS CRÍTICOS, BUGS Y DEUDA TÉCNICA
+--------------------------------------------------------------------------------
+
+[CRÍTICO 1] Código muerto masivo y queries desperdiciadas en credenciales/index.php
+  - Líneas 12-20 redirigen ?tab=web, ?tab=fichas y ?tab=equipos fuera del módulo.
+  - Sin embargo, líneas 47-410 siguen ejecutando en CADA petición (incluso al
+    abrir M365 o Tenants) 6 consultas pesadas que NO se usan:
+      * $cred_equipos_raw (JOIN de equipos + credenciales_equipos + asignaciones)
+      * $cred_web_raw (credenciales_web)
+      * $cred_pers_raw (credenciales_personales)
+      * $equipos_fichas_raw (asignaciones + equipos + credenciales_equipos)
+      * $fichas_raw (empleados + sucursales + empresas + cuentas_m365)
+      * Construcción completa de $fichas y $stats_paises
+  - Además siguen presentes en el archivo ~2,000 líneas de HTML/JS inalcanzables:
+      * Bloque if ($tab === 'equipos') (líneas ~491-609)
+      * Bloque if ($tab === 'gmail') (líneas ~915-1010) usando $cuentas_gmail
+        que NI SIQUIERA ESTÁ DEFINIDA en PHP
+      * Bloque if ($tab === 'fichas') (líneas ~1012-1315)
+      * Modales huérfanos: #modal-ficha-consolidada, #modal-equipo,
+        #modal-det-cred-equipo, #modal-edit-cred-equipo, #modal-det-cred-web,
+        #modal-det-gmail
+
+[ALTO 2] Duplicidad de modales y funciones JavaScript
+  - En modules/credenciales/index.php:
+      * Existen DOS modales de edición M365:
+          - #modal-editar-m365 (línea ~1674)
+          - #modal-edit-m365   (línea ~2490)
+      * Existen DOS funciones con el mismo nombre `abrirEditarM365`:
+          - Línea ~1781: abrirEditarM365(id, correo, licencia, ...)
+          - Línea ~2840: abrirEditarM365(m3)  <-- sobrescribe la anterior
+  - En modules/empleados/index.php:
+      * Existen DOS funciones con el mismo nombre `abrirModal(id)`:
+          - Línea ~649 y línea ~736
+      * Bloque PHP muerto `if (isset($_GET['details_id']))` (líneas 20-88)
+        ya reemplazado por el modal Ficha 360° en JS.
+
+[ALTO 3] Seguridad pendiente en modules/empleados/guardar.php (Fase 2)
+  - Aún NO incluye config/auth.php ni valida csrf_require().
+  - La acción `action=baja` (línea 461) aún se ejecuta por GET:
+    guardar.php?action=baja&id=X (vulnerable a CSRF / cierre accidental por URL).
+  - En modules/empleados/index.php los formularios POST (onboard y editar) aún
+    no incluyen csrf_field().
+
+[MEDIO 4] Filtro por URL ?sucursal_id= roto desde el Dashboard
+  - El nuevo Dashboard (index.php) enlaza a:
+    modules/empleados/index.php?sucursal_id=X
+  - Pero modules/empleados/index.php no lee $_GET['sucursal_id'] ni preselecciona
+    #filterSucursal al cargar, mostrando todos los colaboradores sin filtrar.
+
+[MEDIO 5] Inconsistencia en el filtro por Empresa en M365
+  - En modules/credenciales/index.php (líneas ~645-660), cuando una licencia M365
+    no tiene empleado asignado, deduce el nombre de empresa por el dominio del
+    correo y asigna textos fijos como "Suministros HN", "Suministros Integrales"
+    o "Centro de Pintura".
+  - Si en la tabla `empresas` el nombre exacto es distinto (ej. "Suministros" o
+    "Centro de Pinturas"), el filtro #filtro-empresa no coincide con data-empresa
+    y oculta esas cuentas al filtrar.
+
+[MEDIO 6] Hashes cifrados serializados innecesariamente en onclick
+  - En empleados/index.php (json_encode($emp)) y credenciales/index.php
+    (json_encode($m365) y json_encode($tenant)), las columnas `password_cifrado`,
+    `m365_pass_cifrado`, `password_gmail_cifrado`, `pass_ag_cifrado` y
+    `pc_pin_cifrado` se siguen enviando en el JSON incrustado en el HTML aunque
+    el frontend solo necesita los flags booleanos (`tiene_password`, etc.) y los
+    IDs para llamar a api/reveal.php.
+
+[BAJO 7] Acciones heredadas en modules/credenciales/guardar.php
+  - Aún conserva las acciones add_eq, edit_eq, delete_eq, add_web, delete_web,
+    import_csv_eq e import_csv_web que pertenecen a otros módulos (equipos e
+    infraestructura/bóveda). Revisar referencias externas antes de retirarlas.
+
+--------------------------------------------------------------------------------
+7. PLAN DE ACCIÓN RECOMENDADO (POR PRIORIDAD)
+--------------------------------------------------------------------------------
+1. [P1 - Seguridad] Completar Fase 2 en modules/empleados/guardar.php e index.php:
+   - Exigir POST + require_login() + csrf_require() en guardar.php.
+   - Convertir `action=baja` a formulario POST con csrf_field().
+   - Agregar csrf_field() a #modal-onboarding y #modal-editar-empleado.
+
+2. [P1 - Rendimiento y Mantenimiento] Limpiar modules/credenciales/index.php:
+   - Eliminar las 6 queries muertas (reducir carga SQL ~70% en cada visita).
+   - Eliminar las ~2,000 líneas de HTML/JS inalcanzable y la duplicidad de
+     #modal-editar-m365 / abrirEditarM365().
+   - Separar claramente la vista de M365 vs. Tenants (y opcionalmente mover
+     Tenants a su propio módulo modules/tenants/ si crecerá en el futuro).
+   - Agregar filtros de Estado (Activa/Suspendida) y Asignación (Sin Asignar)
+     en M365, y unificar los nombres de empresa contra la tabla `empresas`.
+
+3. [P2 - UX y Limpieza] Pulir modules/empleados/index.php:
+   - Eliminar la función duplicada abrirModal() y el bloque muerto details_id.
+   - Soportar $_GET['sucursal_id'] para que los enlaces desde el Dashboard
+     abran el directorio ya filtrado por esa sede.
+   - Eliminar las columnas *_cifrado del arreglo antes de hacer json_encode()
+     en ambos módulos.
+
+================================================================================
+FIN DE LA AUDITORÍA
+================================================================================

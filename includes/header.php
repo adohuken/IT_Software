@@ -118,7 +118,14 @@ $menu_sections = [
                 'label'  => 'Microsoft 365 & Licencias',
                 'url'    => BASE_URL . 'modules/credenciales/index.php?tab=m365',
                 'icono'  => 'fa-solid fa-cloud',
-                'active' => (strpos($uri, '/credenciales/') !== false)
+                'active' => (strpos($uri, '/credenciales/') !== false && $current_tab !== 'tenants')
+            ],
+            'tenants' => [
+                'titulo' => 'Tenants Cloud',
+                'label'  => 'Tenants Cloud',
+                'url'    => BASE_URL . 'modules/credenciales/index.php?tab=tenants',
+                'icono'  => 'fa-solid fa-building-columns',
+                'active' => (strpos($uri, '/credenciales/') !== false && $current_tab === 'tenants')
             ],
         ]
     ],
@@ -247,7 +254,25 @@ if (isset($_SESSION['user_nombre'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- Estilos Personalizados -->
-    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/styles.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/styles.css?v=<?= @filemtime(__DIR__ . '/../assets/css/styles.css') ?: '2' ?>">
+
+    <!-- Aplicar estado guardado del sidebar antes del primer pintado (evita parpadeo) -->
+    <style>
+        #main-content-wrapper { transition: padding-left 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+        @media (min-width: 768px) {
+            html.sidebar-collapsed #main-sidebar { transform: translateX(-100%) !important; }
+            html.sidebar-collapsed #main-content-wrapper { padding-left: 0 !important; }
+        }
+    </style>
+    <script>
+        (function () {
+            try {
+                if (window.innerWidth >= 768 && localStorage.getItem('it_sidebar_collapsed') === '1') {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
     
     <!-- TomSelect para Dropdowns Buscables -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
@@ -262,17 +287,19 @@ if (isset($_SESSION['user_nombre'])) {
 </head>
 <body class="bg-[#f8fafc] text-slate-800 h-screen overflow-hidden flex antialiased">
 
-    <div class="min-h-screen flex flex-col lg:flex-row w-full">
+    <div class="h-screen flex w-full relative overflow-hidden">
 
-        <!-- OVERLAY MÓVIL -->
-        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-30 hidden lg:hidden transition-opacity"></div>
+        <!-- BACKDROP MÓVIL (DRAWER) -->
+        <div id="sidebar-overlay" onclick="closeMobileSidebar()" aria-hidden="true"
+             class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-30 hidden md:hidden transition-opacity duration-300"></div>
 
-        <!-- BARRA LATERAL (SIDEBAR LATERAL SLATE-900) -->
-        <aside id="main-sidebar" class="fixed top-0 bottom-0 left-0 z-40 w-64 bg-[#0f172a] text-slate-300 flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0 lg:static shadow-xl border-r border-[#1e293b] shrink-0">
+        <!-- BARRA LATERAL COLAPSABLE (SIDEBAR SLATE-900) -->
+        <aside id="main-sidebar"
+               class="fixed top-0 bottom-0 left-0 z-40 h-full w-64 bg-[#0f172a] text-slate-300 flex flex-col justify-between transition-transform duration-300 ease-in-out -translate-x-full md:translate-x-0 shadow-xl border-r border-[#1e293b] shrink-0">
             <div>
                 <!-- LOGO Y TÍTULO DEL SISTEMA -->
                 <div class="h-20 px-6 flex items-center justify-between border-b border-[#1e293b]">
-                    <a href="<?= BASE_URL ?>index.php" class="flex items-center gap-3 group">
+                    <a href="<?= BASE_URL ?>index.php" class="flex items-center gap-3 group min-w-0">
                         <div class="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center text-white text-lg shadow-sm shadow-blue-500/30 shrink-0 group-hover:bg-blue-500 transition-colors">
                             <i class="fa-solid fa-server"></i>
                         </div>
@@ -281,7 +308,8 @@ if (isset($_SESSION['user_nombre'])) {
                             <p class="text-[10px] text-blue-400 font-semibold tracking-wider mt-1 uppercase">Gestión Interna IT</p>
                         </div>
                     </a>
-                    <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1 focus:outline-none">
+                    <button type="button" onclick="closeMobileSidebar()" aria-label="Cerrar menú"
+                            class="md:hidden text-slate-400 hover:text-white hover:bg-slate-800 p-1.5 rounded-lg transition focus:outline-none">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -336,14 +364,16 @@ if (isset($_SESSION['user_nombre'])) {
             </div>
         </aside>
 
-        <!-- CONTENEDOR PRINCIPAL (TOPBAR + CONTENIDO) -->
-        <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+        <!-- CONTENEDOR PRINCIPAL (TOPBAR + CONTENIDO AL 100% DE ANCHO) -->
+        <div id="main-content-wrapper" class="w-full flex-1 flex flex-col min-w-0 h-screen md:pl-64 transition-[padding] duration-300 ease-in-out">
             <!-- TOPBAR SUPERIOR (CRISP WHITE) -->
-            <header class="h-16 sm:h-20 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20 bg-white border-b border-slate-200/80 shadow-xs shrink-0">
-                <div class="flex items-center gap-4">
-                    <!-- Botón Toggle Menú Lateral para Móviles -->
-                    <button onclick="toggleSidebar()" class="lg:hidden h-10 w-10 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition shadow-xs" title="Abrir Menú">
-                        <i class="fa-solid fa-bars text-lg"></i>
+            <header class="h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 bg-white border-b border-slate-200/80 shadow-xs shrink-0">
+                <div class="flex items-center gap-3">
+                    <!-- Botón Toggle Menú Lateral (Siempre visible: Drawer en móvil / Colapsable en escritorio) -->
+                    <button type="button" id="toggleMenuBtn" onclick="toggleSidebar()"
+                            class="h-10 w-10 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 p-2 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                            title="Ocultar / Mostrar menú" aria-label="Alternar menú lateral" aria-expanded="true">
+                        <i id="toggleMenuIcon" class="fa-solid fa-bars text-base"></i>
                     </button>
 
                     <!-- Título de la Sección Actual -->

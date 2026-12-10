@@ -14,6 +14,9 @@ $filtro_sucursal = $_GET['sucursal_id'] ?? '';
 $filtro_depto = $_GET['departamento'] ?? '';
 $filtro_tipo = $_GET['tipo'] ?? ''; // 'Laptop', 'Desktop', 'Impresora' o '__otros__' (desde el dashboard)
 $filtro_estado = $_GET['estado'] ?? ''; // 'Asignado', 'Disponible', 'Mantenimiento', 'De Baja'
+$filtro_search_url = isset($_GET['search'])
+    ? trim((string) $_GET['search'])
+    : (isset($_GET['buscar']) ? trim((string) $_GET['buscar']) : '');
 
 // Cargar catálogos limpios y agrupados por Empresa para filtros y creación de equipos
 $sucursales = $db->query("
@@ -114,10 +117,11 @@ $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $equipos_raw = $stmt->fetchAll();
 
-// Verificar existencia de PIN de seguridad de equipo asignado para vista en modal
+// Verificar existencia de PIN de seguridad de equipo asignado para vista en modal (sin exponer hash)
 $equipos = [];
 foreach ($equipos_raw as $eq) {
     $eq['tiene_pin'] = !empty($eq['pc_pin_cifrado']);
+    unset($eq['pc_pin_cifrado']);
     $equipos[] = $eq;
 }
 
@@ -342,6 +346,7 @@ if ($ver_historial_id > 0) {
                         <i class="fa-solid fa-magnifying-glass text-xs"></i>
                     </span>
                     <input type="text" id="buscar_equipo"
+                        value="<?= htmlspecialchars($filtro_search_url, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                         oninput="toggleClearBtn('buscar_equipo', 'btn_clear_equipo'); filtrarTablaEquipos();"
                         onkeydown="if(event.key === 'Escape'){ limpiarBuscador('buscar_equipo', 'btn_clear_equipo', filtrarTablaEquipos); }"
                         placeholder="Buscar por tipo, marca, modelo, S/N, IP, colaborador..."
@@ -1437,26 +1442,35 @@ if ($ver_historial_id > 0) {
             secAsig.classList.add('hidden');
         }
 
-        // PIN de Seguridad / Azure AD
+        // PIN de Seguridad / Azure AD (solo para computadoras: Laptop, Desktop, PC, Servidor)
+        const tipoLower = (eq.tipo || '').toLowerCase();
+        const esCelular = tipoLower.includes('celular') || tipoLower.includes('móvil') || tipoLower.includes('movil') || tipoLower.includes('tablet');
+        const esComputadora = !esCelular && (
+            tipoLower.includes('laptop') || tipoLower.includes('desktop') || tipoLower.includes('computadora') ||
+            tipoLower.includes('pc') || tipoLower.includes('all-in-one') || tipoLower.includes('workstation') ||
+            tipoLower.includes('servidor') || tipoLower.includes('server')
+        );
+
         const pinInput = document.getElementById('det_pin_pc');
         if (pinInput) {
-            pinInput.value = (eq.tiene_pin || eq.pc_pin_cifrado) ? '••••••••' : '';
-            pinInput.dataset.pinCredId = eq.pc_pin_cred_id || '';
+            pinInput.value = (esComputadora && eq.tiene_pin) ? '••••••••' : '';
+            pinInput.dataset.pinCredId = esComputadora ? (eq.pc_pin_cred_id || '') : '';
             pinInput.type = 'password';
             const icon = document.getElementById('det_pin_icon');
             if (icon) icon.className = 'fa-solid fa-eye';
         }
 
-        // Ocultar componentes extra para periféricos (impresoras)
-        const isPeriferico = ['Impresora', 'Monitor'].includes(eq.tipo);
+        // Mostrar sección de Acceso a Windows / PIN únicamente en computadoras (ocultar en celulares, impresoras, monitores, etc.)
         const secCredenciales = document.getElementById('det_sec_credenciales');
         const secObservaciones = document.getElementById('det_sec_observaciones');
         const linkHistorial = document.getElementById('det_link_historial');
 
-        if (isPeriferico) {
-            if (secCredenciales) secCredenciales.classList.add('hidden');
-        } else {
-            if (secCredenciales) secCredenciales.classList.remove('hidden');
+        if (secCredenciales) {
+            if (esComputadora) {
+                secCredenciales.classList.remove('hidden');
+            } else {
+                secCredenciales.classList.add('hidden');
+            }
         }
 
         // Enlace al historial
@@ -1597,6 +1611,12 @@ if ($ver_historial_id > 0) {
                 counterEl: '#contadorEquiposTop'
             });
             window.paginadorEquipos = paginadorEquipos;
+        }
+
+        // Si vino ?search=... en la URL (ej. desde Ficha 360° "Ver en Inventario"), filtrar automáticamente
+        const inputBuscar = document.getElementById('buscar_equipo');
+        if (inputBuscar && inputBuscar.value.trim()) {
+            filtrarTablaEquipos();
         }
     }
 

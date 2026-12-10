@@ -5,19 +5,8 @@
 </div> <!-- Fin del Container Principal Flex Lateral -->
 
 <!-- SCRIPTS GENERALES -->
+<script src="<?= BASE_URL ?>assets/js/app.js?v=<?= @filemtime(__DIR__ . '/../assets/js/app.js') ?: '2' ?>"></script>
 <script>
-    // Toggle para Menú Lateral Móvil
-    function toggleSidebar() {
-        const sidebar = document.getElementById('main-sidebar');
-        const overlay = document.getElementById('sidebar-overlay');
-        if (sidebar) {
-            sidebar.classList.toggle('-translate-x-full');
-        }
-        if (overlay) {
-            overlay.classList.toggle('hidden');
-        }
-    }
-
     // Toggle para Submenús desplegables
     function toggleSubmenu(id) {
         const submenu = document.getElementById(id);

@@ -267,3 +267,20 @@ aside::-webkit-scrollbar-thumb:hover {
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ========================================================
+   SIDEBAR COLAPSABLE (ESCRITORIO >= 768px + MÓVIL DRAWER)
+   ======================================================== */
+#main-content-wrapper {
+  transition: padding-left 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 768px) {
+  html.sidebar-collapsed #main-sidebar {
+    transform: translateX(-100%) !important;
+  }
+
+  html.sidebar-collapsed #main-content-wrapper {
+    padding-left: 0 !important;
+  }
+}
