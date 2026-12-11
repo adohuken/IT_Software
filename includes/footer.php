@@ -308,6 +308,155 @@
             return [1, '...', current - 1, current, current + 1, '...', total];
         }
     }
+
+    // =========================================================================
+    // SWEETALERT2 GLOBAL: TOASTS, ALERTAS MODERNAS Y CONFIRMACIÓN DE ELIMINACIÓN
+    // =========================================================================
+    (function () {
+        function getSwalToast() {
+            if (typeof Swal === 'undefined') return null;
+            return Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3800,
+                timerProgressBar: true,
+                customClass: {
+                    popup: 'rounded-2xl shadow-lg border border-slate-200 text-sm'
+                },
+                didOpen: function (toast) {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            });
+        }
+
+        window.showToast = function (mensaje, tipo) {
+            var toast = getSwalToast();
+            if (!toast) return;
+            toast.fire({
+                icon: tipo || 'success',
+                title: String(mensaje || '')
+            });
+        };
+
+        window.showAlert = function (titulo, mensaje, tipo) {
+            if (typeof Swal === 'undefined') return;
+            Swal.fire({
+                title: String(titulo || 'Aviso'),
+                text: String(mensaje || ''),
+                icon: tipo || 'warning',
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: 'Entendido',
+                customClass: {
+                    popup: 'rounded-2xl shadow-xl border border-slate-200',
+                    title: 'text-xl font-bold text-slate-800',
+                    htmlContainer: 'text-sm text-slate-500'
+                }
+            });
+        };
+
+        // Delegación global para botones/enlaces de eliminación (.btn-eliminar)
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.btn-eliminar');
+            if (!btn) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            var url = btn.getAttribute('href') || btn.getAttribute('data-url');
+            var titulo = btn.getAttribute('data-titulo') || '¿Estás seguro?';
+            var mensaje = btn.getAttribute('data-mensaje') || '¿Estás seguro de que deseas eliminar este registro?';
+            var textoFinal = mensaje.toLowerCase().indexOf('deshacer') !== -1
+                ? mensaje
+                : mensaje + ' Esta acción no se puede deshacer.';
+
+            if (typeof Swal === 'undefined') {
+                if (url) window.location.href = url;
+                return;
+            }
+
+            Swal.fire({
+                title: titulo,
+                text: textoFinal,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: btn.getAttribute('data-confirm-text') || 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                customClass: {
+                    popup: 'rounded-2xl shadow-xl border border-slate-200',
+                    title: 'text-xl font-bold text-slate-800',
+                    htmlContainer: 'text-sm text-slate-500'
+                }
+            }).then(function (result) {
+                if (result.isConfirmed && url) {
+                    window.location.href = url;
+                }
+            });
+        });
+
+        // Delegación global para formularios que requieren confirmación (.form-confirmar)
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || !form.classList || !form.classList.contains('form-confirmar')) return;
+            if (form.dataset.swalConfirmed === '1') {
+                form.dataset.swalConfirmed = '0';
+                return;
+            }
+            e.preventDefault();
+
+            var titulo = form.getAttribute('data-titulo') || '¿Confirmar acción?';
+            var mensaje = form.getAttribute('data-mensaje') || '¿Deseas continuar con esta acción?';
+            var confirmText = form.getAttribute('data-confirm-text') || 'Sí, continuar';
+            var confirmColor = form.getAttribute('data-confirm-color') || '#2563eb';
+            var iconType = form.getAttribute('data-icon') || 'question';
+
+            if (typeof Swal === 'undefined') {
+                form.dataset.swalConfirmed = '1';
+                form.submit();
+                return;
+            }
+
+            Swal.fire({
+                title: titulo,
+                text: mensaje,
+                icon: iconType,
+                showCancelButton: true,
+                confirmButtonColor: confirmColor,
+                cancelButtonColor: '#64748b',
+                confirmButtonText: confirmText,
+                cancelButtonText: 'Cancelar',
+                customClass: {
+                    popup: 'rounded-2xl shadow-xl border border-slate-200',
+                    title: 'text-xl font-bold text-slate-800',
+                    htmlContainer: 'text-sm text-slate-500'
+                }
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.dataset.swalConfirmed = '1';
+                    form.submit();
+                }
+            });
+        });
+
+        // Disparar Flash Messages de PHP como Toasts flotantes
+        var flashToasts = <?= json_encode($__it_flash_toasts ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        if (Array.isArray(flashToasts) && flashToasts.length > 0) {
+            var mostrarToasts = function () {
+                flashToasts.forEach(function (t, idx) {
+                    setTimeout(function () {
+                        window.showToast(t.text, t.icon);
+                    }, idx * 250);
+                });
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', mostrarToasts);
+            } else {
+                mostrarToasts();
+            }
+        }
+    })();
 </script>
 </body>
 </html>

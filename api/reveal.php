@@ -21,12 +21,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-// 2. Validar Sesión de Usuario
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// 2. Validar Sesión de Usuario y Cookies Seguras
+require_once __DIR__ . '/../config/auth.php';
 
-if (empty($_SESSION['user_id'])) {
+if (!is_logged_in()) {
     http_response_code(401);
     echo json_encode(['error' => 'No autorizado. Sesión inactiva o expirada.'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -53,13 +51,11 @@ try {
     $id = filter_var($data['id'] ?? 0, FILTER_VALIDATE_INT);
     $csrfToken = (string)($data['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
 
-    // 4. Validación de CSRF si existe token en la sesión
-    if (!empty($_SESSION['csrf_token'])) {
-        if (empty($csrfToken) || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
-            http_response_code(403);
-            echo json_encode(['error' => 'Token CSRF inválido o ausente.'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
+    // 4. Validación estricta de CSRF (obligatoria en toda petición)
+    if (!csrf_verify($csrfToken)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Token CSRF inválido o ausente.'], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     if (!$id || $id <= 0) {
@@ -117,6 +113,7 @@ try {
     $ipCliente = substr((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45);
 
     try {
+        ensure_security_tables($db);
         $auditStmt = $db->prepare("
             INSERT INTO auditoria_accesos (user_id, tipo, target_id, ip, fecha) 
             VALUES (:user_id, :tipo, :target_id, :ip, NOW())

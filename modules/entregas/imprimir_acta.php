@@ -3,13 +3,10 @@
  * Hoja Imprimible de "CONSTANCIA DE ENTREGA DE EQUIPO"
  * Réplica exacta del formato corporativo del Acta de Entrega
  */
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
-}
+require_login();
 
 if (!isset($_GET['id'])) {
     die("ID de registro no proporcionado.");

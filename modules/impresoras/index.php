@@ -4,14 +4,10 @@
  * Gestión centralizada de impresoras, conexiones de red/USB, credenciales y consumibles por sede.
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
-require_once __DIR__ . '/../../config/security.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
-}
+require_login();
 
 $db = Database::getConexion();
 
@@ -44,6 +40,7 @@ $sedes_cubiertas = [];
 
 foreach ($impresoras_raw as $imp) {
     $imp['tiene_password'] = !empty($imp['password_cifrado']);
+    unset($imp['password_cifrado']);
     $impresoras[] = $imp;
 
     if (!empty($imp['ip_direccion'])) {
@@ -92,23 +89,6 @@ require_once __DIR__ . '/../../includes/header.php';
             </button>
         </div>
     </div>
-
-    <!-- Mensajes Flash -->
-    <?php if (isset($_SESSION['flash_success'])): ?>
-        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-sm">
-            <span class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-600 text-base"></i> <?= $_SESSION['flash_success'] ?></span>
-            <button onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-800"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <?php unset($_SESSION['flash_success']); ?>
-    <?php endif; ?>
-
-    <?php if (isset($_SESSION['flash_error'])): ?>
-        <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-sm">
-            <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i> <?= $_SESSION['flash_error'] ?></span>
-            <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <?php unset($_SESSION['flash_error']); ?>
-    <?php endif; ?>
 
     <!-- KPI Cards Resumen -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
@@ -428,13 +408,23 @@ require_once __DIR__ . '/../../includes/header.php';
                                         <i class="fa-solid fa-pen-to-square text-xs"></i>
                                     </button>
 
-                                    <!-- Eliminar -->
-                                    <button type="button" 
-                                            onclick="eliminarImpresora(<?= $imp['id'] ?>, '<?= addslashes($imp['nombre']) ?>')" 
-                                            class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 transition" 
+                                    <!-- Eliminar (POST + CSRF + SweetAlert2) -->
+                                    <form method="POST" action="guardar.php"
+                                        class="form-confirmar inline"
+                                        data-titulo="¿Estás seguro?"
+                                        data-mensaje="¿Estás seguro de que deseas eliminar la impresora &quot;<?= htmlspecialchars($imp['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>&quot;? Esta acción no se puede deshacer."
+                                        data-confirm-text="Sí, eliminar"
+                                        data-confirm-color="#ef4444"
+                                        data-icon="warning">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="action" value="delete_impresora">
+                                        <input type="hidden" name="id" value="<?= (int) $imp['id'] ?>">
+                                        <button type="submit"
+                                            class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 transition inline-flex items-center justify-center"
                                             title="Eliminar Impresora">
-                                        <i class="fa-solid fa-trash text-xs"></i>
-                                    </button>
+                                            <i class="fa-solid fa-trash text-xs"></i>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>
@@ -457,6 +447,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <form action="guardar.php?action=save_impresora" method="POST" class="space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="impresora_id" id="impresora_id">
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -665,7 +656,7 @@ async function togglePassImpSafe(id, btn) {
             textVal = await revealPasswordImpresora(id);
             if (textVal === null) {
                 btn.innerHTML = '<i class="fa-regular fa-eye text-xs"></i>';
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
             plain.dataset.loadedPass = textVal;
@@ -687,7 +678,7 @@ async function copiarPassImpSafe(id, btn) {
     const plain = await revealPasswordImpresora(id);
     btn.innerHTML = originalHtml;
     if (plain === null) {
-        alert('No se pudo descifrar o no está autorizado.');
+        showToast('No se pudo descifrar o no está autorizado.', 'error');
         return;
     }
     navigator.clipboard.writeText(plain).then(() => {
@@ -760,12 +751,6 @@ function filtrarImpresoras() {
             fila.style.display = 'none';
         }
     });
-}
-
-function eliminarImpresora(id, nombre) {
-    if (confirm(`¿Estás seguro de que deseas eliminar la impresora "${nombre}"? Esta acción no se puede deshacer.`)) {
-        window.location.href = `guardar.php?action=delete_impresora&id=${id}`;
-    }
 }
 </script>
 

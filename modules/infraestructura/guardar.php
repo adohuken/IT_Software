@@ -2,17 +2,21 @@
 /**
  * Controlador de Gestión de Infraestructura & Redes IP, Bóveda de Accesos IT y Personal
  */
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../../config/security.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Location: index.php');
     exit;
 }
 
+require_login();
+csrf_require();
+
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
+$action = trim((string) ($_POST['action'] ?? ($_GET['action'] ?? '')));
 
 // ==========================================
 // 1. GUARDAR / EDITAR DISPOSITIVO IP DE RED
@@ -96,8 +100,9 @@ if ($action === 'save_dispositivo' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $_SESSION['flash_success'] = "Dispositivo de Red <b>" . htmlspecialchars($nombre_dispositivo) . "</b> registrado exitosamente.";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error en base de datos: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error save_dispositivo: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al guardar el dispositivo.';
     }
 
     header('Location: index.php?tab=equipos_red');
@@ -107,14 +112,17 @@ if ($action === 'save_dispositivo' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ==========================================
 // 2. ELIMINAR DISPOSITIVO DE RED
 // ==========================================
-if ($action === 'delete_dispositivo' && isset($_GET['id'])) {
-    $dev_id = (int)$_GET['id'];
+if ($action === 'delete_dispositivo') {
+    $dev_id = (int) ($_POST['id'] ?? 0);
     try {
-        $stmt = $db->prepare("DELETE FROM infraestructura_red WHERE id = ?");
-        $stmt->execute([$dev_id]);
-        $_SESSION['flash_success'] = "Dispositivo eliminado del inventario de infraestructura.";
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al eliminar dispositivo: " . $e->getMessage();
+        if ($dev_id > 0) {
+            $stmt = $db->prepare("DELETE FROM infraestructura_red WHERE id = ?");
+            $stmt->execute([$dev_id]);
+            $_SESSION['flash_success'] = "Dispositivo eliminado del inventario de infraestructura.";
+        }
+    } catch (Throwable $e) {
+        error_log('Error delete_dispositivo: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al eliminar el dispositivo.';
     }
     header('Location: index.php?tab=equipos_red');
     exit;
@@ -160,21 +168,25 @@ if ($action === 'save_boveda' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$plataforma, $url_acceso, $usuario, $usuario_it_id, $password_cifrado, $notas]);
             $_SESSION['flash_success'] = "¡Credencial de portal web <b>" . htmlspecialchars($plataforma) . "</b> guardada en la bóveda de IT!";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al guardar en bóveda: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error save_boveda: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al guardar en la bóveda.';
     }
     header('Location: index.php?tab=boveda' . ($usuario_it_id ? '&user_it=' . $usuario_it_id : ''));
     exit;
 }
 
-if ($action === 'delete_boveda' && isset($_GET['id'])) {
-    $web_id = (int)$_GET['id'];
+if ($action === 'delete_boveda') {
+    $web_id = (int) ($_POST['id'] ?? 0);
     try {
-        $stmt = $db->prepare("DELETE FROM credenciales_web WHERE id = ?");
-        $stmt->execute([$web_id]);
-        $_SESSION['flash_success'] = "Credencial eliminada de la bóveda.";
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al eliminar credencial: " . $e->getMessage();
+        if ($web_id > 0) {
+            $stmt = $db->prepare("DELETE FROM credenciales_web WHERE id = ?");
+            $stmt->execute([$web_id]);
+            $_SESSION['flash_success'] = "Credencial eliminada de la bóveda.";
+        }
+    } catch (Throwable $e) {
+        error_log('Error delete_boveda: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al eliminar la credencial.';
     }
     header('Location: index.php?tab=boveda');
     exit;
@@ -184,6 +196,7 @@ if ($action === 'delete_boveda' && isset($_GET['id'])) {
 // 4. GESTIÓN DE INTEGRANTES DEL EQUIPO IT
 // ==========================================
 if ($action === 'save_it_user' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_admin();
     $user_id = !empty($_POST['user_id']) ? (int)$_POST['user_id'] : null;
     $nombre = trim($_POST['nombre'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -219,25 +232,28 @@ if ($action === 'save_it_user' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$nombre, $email, $pass_hash, $rol, $estado]);
             $_SESSION['flash_success'] = "¡Nuevo integrante <b>" . htmlspecialchars($nombre) . "</b> agregado al equipo de IT!";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al procesar integrante: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error save_it_user: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al procesar el integrante IT.';
     }
     header('Location: index.php?tab=equipo_it');
     exit;
 }
 
-if ($action === 'delete_it_user' && isset($_GET['id'])) {
-    $user_id = (int)$_GET['id'];
+if ($action === 'delete_it_user') {
+    require_admin();
+    $user_id = (int) ($_POST['id'] ?? 0);
     try {
-        if ($user_id == 1) {
+        if ($user_id === 1) {
             $_SESSION['flash_error'] = "El Administrador principal de IT no se puede eliminar.";
-        } else {
+        } elseif ($user_id > 0) {
             $stmt = $db->prepare("DELETE FROM equipo_it WHERE id = ?");
             $stmt->execute([$user_id]);
             $_SESSION['flash_success'] = "Usuario eliminado del equipo de IT.";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al eliminar usuario: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error delete_it_user: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al eliminar el usuario.';
     }
     header('Location: index.php?tab=equipo_it');
     exit;
@@ -250,9 +266,8 @@ if ($action === 'import_infra_csv' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $redirect = $_GET['redirect'] ?? '';
     $retUrl = ($redirect === 'config') ? BASE_URL . 'modules/configuracion/index.php' : 'index.php?tab=equipos_red';
 
-    if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-        $_SESSION['flash_error'] = "Por favor selecciona un archivo CSV o Excel válido.";
-        if ($redirect === 'config') $_SESSION['flash_sys_err'] = "Por favor selecciona un archivo CSV o Excel válido.";
+    if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+        $_SESSION['flash_error'] = $errCsv;
         header("Location: $retUrl");
         exit;
     }
@@ -366,14 +381,12 @@ if ($action === 'import_infra_csv' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $item['ubicacion_rack'], $item['estado'], $item['notas']
             ]);
             $importados++;
-        } catch (Exception $ex) {
+        } catch (Throwable $ex) {
             // Ignorar duplicados o errores en filas individuales
         }
     }
 
-    $msg = "Se importaron exitosamente <b>$importados</b> dispositivos de red e infraestructura.";
-    $_SESSION['flash_success'] = $msg;
-    if ($redirect === 'config') $_SESSION['flash_sys_ok'] = "Se importaron exitosamente $importados equipos de red e infraestructura IP.";
+    $_SESSION['flash_success'] = "Se importaron exitosamente {$importados} dispositivos de red e infraestructura.";
 
     header("Location: $retUrl");
     exit;
@@ -384,11 +397,10 @@ if ($action === 'import_infra_csv' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ==========================================
 if ($action === 'import_web_csv' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $redirect = $_GET['redirect'] ?? '';
-    $retUrl = ($redirect === 'config') ? BASE_URL . 'modules/configuracion/index.php' : 'index.php?tab=boveda';
+    $retUrl = ($redirect === 'config') ? BASE_URL . 'modules/configuracion/index.php' : '../usuarios/index.php?tab=boveda';
 
-    if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-        $_SESSION['flash_error'] = "Por favor selecciona un archivo CSV o Excel válido.";
-        if ($redirect === 'config') $_SESSION['flash_sys_err'] = "Por favor selecciona un archivo CSV o Excel válido.";
+    if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+        $_SESSION['flash_error'] = $errCsv;
         header("Location: $retUrl");
         exit;
     }
@@ -441,12 +453,10 @@ if ($action === 'import_web_csv' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $passEnc = !empty($pass) ? Security::encrypt($pass) : '';
             $stmtIns->execute([$plat, $url, $user, $passEnc, $notas]);
             $importados++;
-        } catch (Exception $ex) {}
+        } catch (Throwable $ex) {}
     }
 
-    $msg = "Se importaron <b>$importados</b> credenciales web a la bóveda de IT.";
-    $_SESSION['flash_success'] = $msg;
-    if ($redirect === 'config') $_SESSION['flash_sys_ok'] = "Se importaron $importados credenciales web a la bóveda de IT.";
+    $_SESSION['flash_success'] = "Se importaron {$importados} credenciales web a la bóveda de IT.";
 
     header("Location: $retUrl");
     exit;
@@ -500,21 +510,25 @@ if ($action === 'save_subred' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $_SESSION['flash_success'] = "¡Subred <b>" . htmlspecialchars($nombre_red) . "</b> (" . htmlspecialchars($segmento_cidr) . ") registrada exitosamente!";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al guardar subred: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error save_subred: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al guardar la subred.';
     }
     header('Location: index.php?tab=matriz_ip');
     exit;
 }
 
-if ($action === 'delete_subred' && isset($_GET['id'])) {
-    $subred_id = (int)$_GET['id'];
+if ($action === 'delete_subred') {
+    $subred_id = (int) ($_POST['id'] ?? 0);
     try {
-        $stmt = $db->prepare("DELETE FROM subredes WHERE id = ?");
-        $stmt->execute([$subred_id]);
-        $_SESSION['flash_success'] = "Subred eliminada de la matriz de direccionamiento.";
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al eliminar subred: " . $e->getMessage();
+        if ($subred_id > 0) {
+            $stmt = $db->prepare("DELETE FROM subredes WHERE id = ?");
+            $stmt->execute([$subred_id]);
+            $_SESSION['flash_success'] = "Subred eliminada de la matriz de direccionamiento.";
+        }
+    } catch (Throwable $e) {
+        error_log('Error delete_subred: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al eliminar la subred.';
     }
     header('Location: index.php?tab=matriz_ip');
     exit;
@@ -596,21 +610,25 @@ if ($action === 'save_wifi' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $_SESSION['flash_success'] = "Red Wi-Fi <b>" . htmlspecialchars($ssid) . "</b> registrada exitosamente.";
         }
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al guardar red Wi-Fi: " . $e->getMessage();
+    } catch (Throwable $e) {
+        error_log('Error save_wifi: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al guardar la red Wi-Fi.';
     }
     header('Location: index.php?tab=wifi');
     exit;
 }
 
-if ($action === 'delete_wifi' && isset($_GET['id'])) {
-    $wifi_id = (int)$_GET['id'];
+if ($action === 'delete_wifi') {
+    $wifi_id = (int) ($_POST['id'] ?? 0);
     try {
-        $stmt = $db->prepare("DELETE FROM redes_wifi WHERE id = ?");
-        $stmt->execute([$wifi_id]);
-        $_SESSION['flash_success'] = "Red Wi-Fi eliminada correctamente del registro.";
-    } catch (PDOException $e) {
-        $_SESSION['flash_error'] = "Error al eliminar red Wi-Fi: " . $e->getMessage();
+        if ($wifi_id > 0) {
+            $stmt = $db->prepare("DELETE FROM redes_wifi WHERE id = ?");
+            $stmt->execute([$wifi_id]);
+            $_SESSION['flash_success'] = "Red Wi-Fi eliminada correctamente del registro.";
+        }
+    } catch (Throwable $e) {
+        error_log('Error delete_wifi: ' . $e->getMessage());
+        $_SESSION['flash_error'] = 'Ocurrió un error interno al eliminar la red Wi-Fi.';
     }
     header('Location: index.php?tab=wifi');
     exit;

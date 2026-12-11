@@ -3,22 +3,21 @@
  * Controlador de Guardado para Proveedores de Internet & Enlaces WAN
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 
 // Validar sesión
-if (!isset($_SESSION['user_id'])) {
+if (!is_logged_in()) {
     if (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Sesión expirada']);
         exit;
     }
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
+    require_login();
 }
 
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
+$action = trim((string) ($_POST['action'] ?? ($_GET['action'] ?? '')));
 $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') 
           || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
 
@@ -44,6 +43,7 @@ function responder($success, $mensaje, $data = [], $isAjax = false, $redirect = 
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_require();
 
         // 1. CREAR ENLACE DE INTERNET
         if ($action === 'crear') {
@@ -159,14 +159,10 @@ try {
 
             responder(true, "Datos del enlace '$proveedor' actualizados correctamente.", ['id' => $id], $isAjax);
         }
-    }
 
-    // ACCIONES GET
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-
-        // 3. ELIMINAR ENLACE
+        // 3. ELIMINAR ENLACE (POST + CSRF)
         if ($action === 'eliminar') {
-            $id = (int)($_GET['id'] ?? 0);
+            $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 responder(false, 'ID de enlace inválido.', [], $isAjax);
             }
@@ -180,10 +176,13 @@ try {
 
             responder(true, "El enlace de '$ispName' fue eliminado exitosamente.", [], $isAjax);
         }
+    }
 
+    // ACCIONES GET (Solo lectura JSON)
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         // 4. OBTENER DATOS DE UN ENLACE EN JSON (PARA EDICIÓN / DETALLE)
         if ($action === 'get') {
-            $id = (int)($_GET['id'] ?? 0);
+            $id = (int) ($_GET['id'] ?? 0);
             $stmt = $db->prepare("SELECT * FROM proveedores_internet WHERE id = ?");
             $stmt->execute([$id]);
             $enlace = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -198,6 +197,7 @@ try {
 
     responder(false, 'Acción no permitida.', [], $isAjax);
 
-} catch (Exception $e) {
-    responder(false, 'Error del servidor: ' . $e->getMessage(), [], $isAjax);
+} catch (Throwable $e) {
+    error_log('Error en modules/internet/guardar.php: ' . $e->getMessage());
+    responder(false, 'Ocurrió un error interno en el servidor. Contacte a IT.', [], $isAjax);
 }

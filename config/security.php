@@ -5,16 +5,22 @@
  * con fallback retrocompatible a AES-256-CBC para datos pre-migración.
  */
 
-class Security {
-    // Clave de cifrado simétrico de 256 bits (Hexadecimal de 64 caracteres = 32 bytes)
-    private static $encryption_key = 'b23a9d9431ec5e963bc1843ad8ea607f2df47bfd62054c30c8da26e2e5e1a3d9';
+require_once __DIR__ . '/env.php';
 
+class Security {
     /**
-     * Obtiene la clave binaria de 32 bytes para Sodium / AES
+     * Obtiene la clave binaria de 32 bytes para Sodium / AES desde APP_ENCRYPTION_KEY (.env)
      */
     private static function getKey(): string {
-        $hex = self::$encryption_key;
-        return hex2bin(substr($hex, 0, 64));
+        $hex = trim((string) (getenv('APP_ENCRYPTION_KEY') ?: ''));
+        if (strlen($hex) < 64 || !ctype_xdigit(substr($hex, 0, 64))) {
+            throw new RuntimeException('APP_ENCRYPTION_KEY no configurada o inválida en .env.');
+        }
+        $bin = hex2bin(substr($hex, 0, 64));
+        if ($bin === false) {
+            throw new RuntimeException('No se pudo decodificar APP_ENCRYPTION_KEY.');
+        }
+        return $bin;
     }
 
     /**

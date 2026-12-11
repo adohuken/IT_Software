@@ -429,7 +429,7 @@ require_once __DIR__ . '/includes/header.php';
         </a>
 
         <!-- KPI 4: Bóveda de Llaves -->
-        <a href="<?= BASE_URL ?>modules/infraestructura/index.php?tab=boveda"
+        <a href="<?= BASE_URL ?>modules/usuarios/index.php?tab=boveda"
             class="group bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-amber-200 transition flex flex-col justify-between gap-4">
             <div class="flex items-start justify-between">
                 <div>

@@ -238,21 +238,34 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
 
                                         <?php if ($rec['estado'] !== 'Entregado'): ?>
                                             <!-- Registrar Entrega -->
-                                            <button onclick='openModalEntregar(<?= json_encode($rec, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="h-8 px-3 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition flex items-center gap-1.5 text-[11px] font-bold shadow-sm" title="Registrar Entrega de Equipo">
+                                            <button onclick='openModalEntregar(<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="h-8 px-3 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition flex items-center gap-1.5 text-[11px] font-bold shadow-sm" title="Registrar Entrega de Equipo">
                                                 <i class="fa-solid fa-handshake"></i>
                                                 <span>Entregar</span>
                                             </button>
                                         <?php endif; ?>
 
                                         <!-- Editar -->
-                                        <button onclick='openModalEditar(<?= json_encode($rec, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center justify-center text-xs" title="Editar Registro">
+                                        <button onclick='openModalEditar(<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center justify-center text-xs" title="Editar Registro">
                                             <i class="fa-solid fa-pen"></i>
                                         </button>
 
-                                        <!-- Eliminar -->
-                                        <a href="guardar.php?accion=eliminar&id=<?= $rec['id'] ?>" onclick="return confirm('¿Estás seguro de eliminar este registro de recepción?')" class="h-8 w-8 rounded-lg bg-slate-100 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition flex items-center justify-center text-xs" title="Eliminar">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </a>
+                                        <!-- Eliminar (POST + CSRF + SweetAlert2) -->
+                                        <form method="POST" action="guardar.php"
+                                            class="form-confirmar inline"
+                                            data-titulo="¿Estás seguro?"
+                                            data-mensaje="¿Estás seguro de eliminar este registro de recepción? Esta acción no se puede deshacer."
+                                            data-confirm-text="Sí, eliminar"
+                                            data-confirm-color="#ef4444"
+                                            data-icon="warning">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="accion" value="eliminar">
+                                            <input type="hidden" name="id" value="<?= (int) $rec['id'] ?>">
+                                            <button type="submit"
+                                                class="h-8 w-8 rounded-lg bg-slate-100 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition flex items-center justify-center text-xs"
+                                                title="Eliminar">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
@@ -281,6 +294,7 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
         </div>
 
         <form action="guardar.php" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="accion" value="crear">
 
             <!-- Seleccionar de Inventario Existente -->
@@ -376,6 +390,7 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
         </div>
 
         <form action="guardar.php" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="accion" value="entregar">
             <input type="hidden" name="id" id="entregar_id">
 
@@ -420,6 +435,7 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
         </div>
 
         <form action="guardar.php" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="accion" value="editar">
             <input type="hidden" name="id" id="edit_id">
 

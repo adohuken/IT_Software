@@ -4,18 +4,21 @@
  * Procesa altas, bajas, asignaciones y devoluciones
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../../config/security.php';
 
-// Validar sesión activa
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Location: index.php');
     exit;
 }
 
+require_login();
+csrf_require();
+
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
+$action = trim((string) ($_POST['action'] ?? ($_GET['action'] ?? '')));
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -59,9 +62,11 @@ try {
 
         // 1.5. Importar Equipos desde CSV o Excel (.xlsx)
         if ($action === 'import_csv') {
-            if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-                $_SESSION['flash_error'] = "Debe seleccionar un archivo válido.";
-                header('Location: index.php');
+            $redirectCfg = ($_GET['redirect'] ?? '') === 'config';
+            $retImport = $redirectCfg ? BASE_URL . 'modules/configuracion/index.php' : 'index.php';
+            if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, true)) {
+                $_SESSION['flash_error'] = $errCsv;
+                header('Location: ' . $retImport);
                 exit;
             }
 
@@ -597,37 +602,42 @@ try {
             header('Location: index.php');
             exit;
         }
-    } else {
-        // Acciones GET
-        
-        // 4. Dar de Baja un Equipo (Descomisionar)
+
+        // 4. Dar de Baja un Equipo (POST + CSRF)
         if ($action === 'baja') {
-            $id = (int)$_GET['id'];
-            
+            $id = (int) ($_POST['id'] ?? 0);
+            if ($id <= 0) {
+                $_SESSION['flash_error'] = 'ID de equipo no válido.';
+                header('Location: index.php');
+                exit;
+            }
+
             $db->beginTransaction();
-            
-            // Si estaba asignado, cerrar la asignación pendiente primero
+
             $stmt_close = $db->prepare("
-                UPDATE asignaciones 
-                SET fecha_devolucion = CURDATE(), 
+                UPDATE asignaciones
+                SET fecha_devolucion = CURDATE(),
                     condicion_devolucion = 'Cierre por Baja',
                     recibido_por = ?
                 WHERE equipo_id = ? AND fecha_devolucion IS NULL
             ");
             $stmt_close->execute([$_SESSION['user_nombre'] ?? 'Sistema / Baja', $id]);
 
-            // Marcar equipo como de baja
             $stmt_eq = $db->prepare("UPDATE equipos SET estado = 'De Baja' WHERE id = ?");
             $stmt_eq->execute([$id]);
 
             $db->commit();
+            $_SESSION['flash_success'] = 'Equipo dado de baja correctamente.';
             header('Location: index.php');
             exit;
         }
     }
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
     }
-    die("Error procesando inventario: " . $e->getMessage());
+    error_log('Error en modules/equipos/guardar.php: ' . $e->getMessage());
+    $_SESSION['flash_error'] = 'Ocurrió un error interno al procesar el inventario. Contacte a IT.';
+    header('Location: index.php');
+    exit;
 }

@@ -262,17 +262,39 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
                                 <td class="py-3.5 px-4 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
                                         <button type="button"
-                                            onclick='abrirEditarSucursal(<?= json_encode($s, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+                                            onclick='abrirEditarSucursal(<?= json_encode($s, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
                                             class="h-8 w-8 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 border border-slate-200 hover:border-emerald-200 flex items-center justify-center transition"
                                             title="Editar Sucursal">
                                             <i class="fa-solid fa-pen-to-square text-xs"></i>
                                         </button>
-                                        <button type="button"
-                                            onclick="confirmarEliminarSucursal(<?= $s['id'] ?>, '<?= addslashes($s['nombre']) ?>', <?= $s['cant_colaboradores'] ?>, <?= $s['cant_equipos'] ?>)"
-                                            class="h-8 w-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center transition"
-                                            title="Eliminar Sucursal">
-                                            <i class="fa-solid fa-trash text-xs"></i>
-                                        </button>
+                                        <?php if ((int)$s['cant_colaboradores'] > 0 || (int)$s['cant_equipos'] > 0): ?>
+                                            <button type="button"
+                                                data-nombre="<?= htmlspecialchars($s['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                data-colabs="<?= (int) $s['cant_colaboradores'] ?>"
+                                                data-equipos="<?= (int) $s['cant_equipos'] ?>"
+                                                onclick="avisarSucursalConVinculos(this)"
+                                                class="h-8 w-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center transition"
+                                                title="Eliminar Sucursal">
+                                                <i class="fa-solid fa-trash text-xs"></i>
+                                            </button>
+                                        <?php else: ?>
+                                            <form method="POST" action="guardar_sucursales.php?action=eliminar_sucursal"
+                                                class="form-confirmar inline"
+                                                data-titulo="¿Eliminar Sucursal?"
+                                                data-mensaje="¿Estás seguro de que deseas eliminar permanentemente la sucursal <?= htmlspecialchars($s['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>? Esta acción es irreversible."
+                                                data-confirm-text="Sí, eliminar"
+                                                data-confirm-color="#ef4444"
+                                                data-icon="warning">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="eliminar_sucursal">
+                                                <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+                                                <button type="submit"
+                                                    class="h-8 w-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center transition"
+                                                    title="Eliminar Sucursal">
+                                                    <i class="fa-solid fa-trash text-xs"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -298,6 +320,8 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
             <button type="button" onclick="cerrarModal('modal-nueva-sucursal')" class="text-slate-400 hover:text-slate-800"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar_sucursales.php?action=crear_sucursal" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="crear_sucursal">
             <div>
                 <label for="ns_empresa" class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Empresa a la que pertenece</label>
                 <select name="empresa_id" id="ns_empresa" required class="w-full bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500">
@@ -336,6 +360,8 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
             <button type="button" onclick="cerrarModal('modal-editar-sucursal')" class="text-slate-400 hover:text-slate-800"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar_sucursales.php?action=editar_sucursal" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="editar_sucursal">
             <input type="hidden" name="id" id="es_id">
             <div>
                 <label for="es_empresa" class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Empresa</label>
@@ -372,6 +398,8 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
             <button type="button" onclick="cerrarModal('modal-nueva-empresa')" class="text-slate-400 hover:text-slate-800"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar_sucursales.php?action=crear_empresa" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="crear_empresa">
             <div>
                 <label for="ne_nombre" class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">Nombre de la Empresa</label>
                 <input type="text" name="nombre" id="ne_nombre" required placeholder="Ej: Mastertec Costa Rica S.A."
@@ -382,23 +410,6 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
                 <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs tracking-wide shadow-md transition">Crear Empresa</button>
             </div>
         </form>
-    </div>
-</div>
-
-<!-- 4. MODAL CONFIRMAR ELIMINAR SUCURSAL -->
-<div id="modal-eliminar-sucursal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center hidden p-4">
-    <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl animate-fade-in text-center p-6 space-y-4">
-        <div class="h-14 w-14 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-2xl mx-auto">
-            <i class="fa-solid fa-trash-can"></i>
-        </div>
-        <div>
-            <h4 class="font-bold text-slate-800 text-lg">¿Eliminar Sucursal?</h4>
-            <p class="text-xs text-slate-500 mt-1" id="del_suc_msg">Esta acción es irreversible.</p>
-        </div>
-        <div class="flex gap-2.5 pt-2">
-            <button type="button" onclick="cerrarModal('modal-eliminar-sucursal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">Cancelar</button>
-            <a href="#" id="del_suc_btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-md transition flex items-center justify-center">Sí, eliminar</a>
-        </div>
     </div>
 </div>
 
@@ -421,14 +432,11 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
         abrirModal('modal-editar-sucursal');
     }
 
-    function confirmarEliminarSucursal(id, nombre, colabs, equipos) {
-        if (colabs > 0 || equipos > 0) {
-            alert(`No es posible eliminar "${nombre}" porque tiene ${colabs} colaborador(es) y ${equipos} equipo(s) asociados. Debes reasignarlos primero.`);
-            return;
-        }
-        document.getElementById('del_suc_msg').innerText = `¿Estás seguro de que deseas eliminar permanentemente la sucursal "${nombre}"?`;
-        document.getElementById('del_suc_btn').href = `guardar_sucursales.php?action=eliminar_sucursal&id=${id}`;
-        abrirModal('modal-eliminar-sucursal');
+    function avisarSucursalConVinculos(btn) {
+        const nombre = btn.getAttribute('data-nombre') || '';
+        const colabs = parseInt(btn.getAttribute('data-colabs') || '0', 10);
+        const equipos = parseInt(btn.getAttribute('data-equipos') || '0', 10);
+        showAlert('No se puede eliminar', `No es posible eliminar "${nombre}" porque tiene ${colabs} colaborador(es) y ${equipos} equipo(s) asociados. Debes reasignarlos primero.`, 'warning');
     }
 
     let _empresaActivaFiltro = '';

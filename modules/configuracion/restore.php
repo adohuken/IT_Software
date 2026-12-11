@@ -1,22 +1,26 @@
 <?php
-session_start();
+/**
+ * Restauración de Base de Datos desde respaldo .sql (Solo Administrador, POST + CSRF)
+ * Valida tamaño máximo (5 MB), extensión y MIME real antes de modificar tablas.
+ */
+
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
-}
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
     header('Location: index.php');
     exit;
 }
 
-// Aumentar límites para archivos de base de datos grandes
+require_login();
+require_admin();
+csrf_require();
+
 set_time_limit(300);
 ini_set('memory_limit', '256M');
 
-if (!isset($_FILES['sql_file']) || $_FILES['sql_file']['error'] !== UPLOAD_ERR_OK) {
+if (!isset($_FILES['sql_file']) || ($_FILES['sql_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
     $errorMsg = 'No se ha subido ningún archivo o ocurrió un error en la carga.';
     if (isset($_FILES['sql_file']['error'])) {
         switch ($_FILES['sql_file']['error']) {
@@ -29,64 +33,101 @@ if (!isset($_FILES['sql_file']) || $_FILES['sql_file']['error'] !== UPLOAD_ERR_O
                 break;
         }
     }
-    $_SESSION['flash_sys_err'] = $errorMsg;
+    $_SESSION['flash_error'] = $errorMsg;
     header('Location: index.php');
     exit;
 }
 
-$file = $_FILES['sql_file'];
-$fileName = $file['name'];
-$fileTmp = $file['tmp_name'];
+$file     = $_FILES['sql_file'];
+$fileName = (string) ($file['name'] ?? '');
+$fileTmp  = (string) ($file['tmp_name'] ?? '');
+$fileSize = (int) ($file['size'] ?? 0);
 
-$extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-if ($extension !== 'sql') {
-    $_SESSION['flash_sys_err'] = 'Formato inválido. El archivo debe tener extensión .sql.';
+// 1. Validar tamaño máximo (5 MB)
+$maxBytes = 5 * 1024 * 1024;
+if ($fileSize <= 0 || $fileSize > $maxBytes) {
+    $_SESSION['flash_error'] = 'El archivo .sql debe estar entre 1 byte y 5 MB como máximo.';
     header('Location: index.php');
     exit;
+}
+
+// 2. Validar extensión estricta .sql
+$extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+if ($extension !== 'sql') {
+    $_SESSION['flash_error'] = 'Formato inválido. El archivo debe tener extensión .sql.';
+    header('Location: index.php');
+    exit;
+}
+
+// 3. Validar MIME real con finfo y verificar que sea texto SQL válido (sin bytes nulos)
+if (function_exists('finfo_open')) {
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime  = $finfo ? (string) finfo_file($finfo, $fileTmp) : '';
+    if ($finfo) {
+        finfo_close($finfo);
+    }
+    $mimesPermitidos = ['text/plain', 'text/x-sql', 'application/sql', 'text/x-c', 'text/x-algol68'];
+    if ($mime !== '' && !in_array($mime, $mimesPermitidos, true)) {
+        $_SESSION['flash_error'] = 'El tipo real del archivo no corresponde a un respaldo SQL de texto válido.';
+        header('Location: index.php');
+        exit;
+    }
 }
 
 try {
     $sqlContent = file_get_contents($fileTmp);
-    if (empty(trim($sqlContent))) {
-        throw new Exception('El archivo de respaldo está vacío.');
+    if ($sqlContent === false || trim($sqlContent) === '') {
+        throw new RuntimeException('El archivo de respaldo está vacío.');
+    }
+
+    // Rechazar archivos binarios disfrazados de .sql
+    if (strpos($sqlContent, "\0") !== false) {
+        $_SESSION['flash_error'] = 'Archivo inválido: contiene datos binarios no permitidos.';
+        header('Location: index.php');
+        exit;
     }
 
     // Limpiar BOM UTF-8 si existe
-    $sqlContent = preg_replace('/^\xEF\xBB\xBF/', '', $sqlContent);
+    $sqlContent = (string) preg_replace('/^\xEF\xBB\xBF/', '', $sqlContent);
+
+    // Verificar que realmente contenga sentencias SQL reconocibles antes de borrar tablas
+    if (!preg_match('/\b(CREATE\s+TABLE|INSERT\s+INTO|DROP\s+TABLE|SET\s+FOREIGN_KEY_CHECKS)\b/i', $sqlContent)) {
+        $_SESSION['flash_error'] = 'El archivo subido no parece ser un respaldo SQL válido de Gestión IT.';
+        header('Location: index.php');
+        exit;
+    }
 
     $pdo = Database::getConexion();
     $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, 1);
 
-    // 1. Desactivar verificación de claves foráneas
-    $pdo->exec("SET FOREIGN_KEY_CHECKS = 0;");
+    $pdo->exec('SET FOREIGN_KEY_CHECKS = 0;');
 
-    // 2. Limpiar tablas existentes para evitar conflictos de "Table already exists"
     $tables = [];
     $stmt = $pdo->query('SHOW TABLES');
     while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
         $tables[] = $row[0];
     }
     foreach ($tables as $tbl) {
-        $pdo->exec("DROP TABLE IF EXISTS `$tbl`;");
+        $safeTbl = str_replace('`', '', (string) $tbl);
+        $pdo->exec("DROP TABLE IF EXISTS `{$safeTbl}`;");
     }
 
-    // 3. Ejecutar el contenido del archivo SQL de respaldo
     $pdo->exec($sqlContent);
+    $pdo->exec('SET FOREIGN_KEY_CHECKS = 1;');
 
-    // 4. Reactivar verificación de claves foráneas
-    $pdo->exec("SET FOREIGN_KEY_CHECKS = 1;");
+    // Garantizar que las tablas de seguridad existan incluso tras restaurar un respaldo antiguo
+    ensure_security_tables($pdo);
 
-    $_SESSION['flash_sys_ok'] = "¡Base de datos restaurada correctamente desde " . htmlspecialchars($fileName) . "!";
-
-} catch (Exception $e) {
-    // Asegurar reactivar claves foráneas si hubo error
+    $_SESSION['flash_success'] = 'Base de datos restaurada correctamente desde ' . basename($fileName) . '.';
+} catch (Throwable $e) {
     try {
-        if (isset($pdo)) {
-            $pdo->exec("SET FOREIGN_KEY_CHECKS = 1;");
+        if (isset($pdo) && $pdo instanceof PDO) {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1;');
         }
-    } catch (Exception $ignored) {}
+    } catch (Throwable $ignored) {}
 
-    $_SESSION['flash_sys_err'] = 'Error al restaurar la base de datos: ' . $e->getMessage();
+    error_log('Error en modules/configuracion/restore.php: ' . $e->getMessage());
+    $_SESSION['flash_error'] = 'Ocurrió un error interno al restaurar la base de datos. Verifica el respaldo SQL.';
 }
 
 header('Location: index.php');

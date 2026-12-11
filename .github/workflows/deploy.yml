@@ -26,6 +26,8 @@ jobs:
             **/.git*
             **/.git*/**
             **/.github/**
+            **/.env
+            config/setup_db.php
             **/node_modules/**
             database/**
             docs/**

@@ -1,27 +1,57 @@
 <?php
 /**
  * Controlador de Guardado para Gestión de Sedes, Sucursales y Empresas
- * Soporta peticiones POST estándar y peticiones JSON / AJAX
+ * Zero Trust: POST estricto (HTTP 405 en GET), auth.php, require_admin(), CSRF obligatorio y Throwable.
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 
-// Validar sesión activa
-if (!isset($_SESSION['user_id'])) {
-    if (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'error' => 'Sesión expirada']);
+$isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+          || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+
+// Bloquear cualquier método distinto de POST (HTTP 405)
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'error' => 'Método no permitido. Solo se acepta POST.']);
         exit;
     }
-    header('Location: ' . BASE_URL . 'login.php');
+    header('Allow: POST');
+    echo 'Método no permitido (405). Solo se acepta POST.';
     exit;
 }
 
+// Validar sesión activa, rol Administrador y token CSRF
+if ($isAjax) {
+    if (!isset($_SESSION['user_id'])) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'error' => 'Sesión expirada.']);
+        exit;
+    }
+    if (($_SESSION['user_rol'] ?? '') !== 'Administrador') {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'error' => 'Acceso denegado: requiere rol Administrador.']);
+        exit;
+    }
+    $token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!csrf_verify(is_string($token) ? $token : null)) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'error' => 'Token de seguridad (CSRF) inválido o expirado.']);
+        exit;
+    }
+} else {
+    require_login();
+    require_admin();
+    csrf_require();
+}
+
 $db = Database::getConexion();
-$action = $_GET['action'] ?? '';
-$isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') 
-          || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+$action = trim((string) ($_POST['action'] ?? ($_GET['action'] ?? '')));
 
 function responder($success, $mensaje, $data = [], $isAjax = false, $redirect = 'sucursales.php') {
     if ($isAjax) {
@@ -150,14 +180,9 @@ try {
 
             responder(true, "Empresa '$nombre' actualizada correctamente.", [], $isAjax);
         }
-    }
-
-    // ACCIONES GET
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        
-        // 5. ELIMINAR SUCURSAL
+        // 5. ELIMINAR SUCURSAL (POST + CSRF + ADMIN)
         if ($action === 'eliminar_sucursal') {
-            $id = (int)($_GET['id'] ?? 0);
+            $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 responder(false, 'ID de sucursal inválido.', [], $isAjax);
             }
@@ -165,17 +190,17 @@ try {
             // Validar si tiene colaboradores asignados
             $stmtColab = $db->prepare("SELECT COUNT(*) FROM empleados WHERE sucursal_id = ?");
             $stmtColab->execute([$id]);
-            $cantColab = (int)$stmtColab->fetchColumn();
+            $cantColab = (int) $stmtColab->fetchColumn();
 
             // Validar si tiene equipos físicos asignados a esta sucursal
             $stmtEq = $db->prepare("SELECT COUNT(*) FROM equipos WHERE sucursal_id = ?");
             $stmtEq->execute([$id]);
-            $cantEq = (int)$stmtEq->fetchColumn();
+            $cantEq = (int) $stmtEq->fetchColumn();
 
             // Validar infraestructura de red
             $stmtInfra = $db->prepare("SELECT COUNT(*) FROM infraestructura_red WHERE sucursal_id = ?");
             $stmtInfra->execute([$id]);
-            $cantInfra = (int)$stmtInfra->fetchColumn();
+            $cantInfra = (int) $stmtInfra->fetchColumn();
 
             if ($cantColab > 0 || $cantEq > 0 || $cantInfra > 0) {
                 responder(false, "No se puede eliminar la sucursal porque tiene elementos vinculados: $cantColab colaboradores, $cantEq equipos de inventario y $cantInfra dispositivos de red. Reasigna o desvincula estos elementos primero.", [], $isAjax);
@@ -192,9 +217,9 @@ try {
             responder(true, "La sucursal '$sucName' fue eliminada exitosamente.", [], $isAjax);
         }
 
-        // 6. ELIMINAR EMPRESA
+        // 6. ELIMINAR EMPRESA (POST + CSRF + ADMIN)
         if ($action === 'eliminar_empresa') {
-            $id = (int)($_GET['id'] ?? 0);
+            $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 responder(false, 'ID de empresa inválido.', [], $isAjax);
             }
@@ -202,7 +227,7 @@ try {
             // Validar si tiene sucursales
             $stmtSuc = $db->prepare("SELECT COUNT(*) FROM sucursales WHERE empresa_id = ?");
             $stmtSuc->execute([$id]);
-            $cantSuc = (int)$stmtSuc->fetchColumn();
+            $cantSuc = (int) $stmtSuc->fetchColumn();
 
             if ($cantSuc > 0) {
                 responder(false, "No se puede eliminar la empresa porque tiene $cantSuc sucursales asociadas. Elimina o traslada sus sucursales primero.", [], $isAjax);
@@ -217,6 +242,7 @@ try {
 
     responder(false, 'Acción no reconocida.', [], $isAjax);
 
-} catch (Exception $e) {
-    responder(false, 'Error del servidor: ' . $e->getMessage(), [], $isAjax);
+} catch (Throwable $e) {
+    error_log('Error en modules/configuracion/guardar_sucursales.php: ' . $e->getMessage());
+    responder(false, 'Ocurrió un error interno al procesar la solicitud.', [], $isAjax);
 }

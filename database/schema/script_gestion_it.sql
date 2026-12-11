@@ -166,16 +166,22 @@ CREATE TABLE IF NOT EXISTS `tareas_it` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `titulo` VARCHAR(150) NOT NULL,
     `descripcion` TEXT,
+    `prioridad` ENUM('Baja', 'Media', 'Alta', 'Crítica') DEFAULT 'Media',
+    `categoria` VARCHAR(50) DEFAULT 'Soporte',
     `asignado_a` INT NULL,
     `fecha_creacion` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `fecha_limite` DATE NOT NULL,
+    `fecha_completada` DATETIME NULL,
+    `notas_resolucion` TEXT NULL,
     `es_repetitiva` BOOLEAN DEFAULT FALSE,
     `frecuencia_dias` INT NULL,
     `estado` ENUM('Pendiente', 'En Progreso', 'Completada', 'Vencida') DEFAULT 'Pendiente',
     CONSTRAINT `fk_tarea_equipo_it` FOREIGN KEY (`asignado_a`) REFERENCES `equipo_it`(`id`) ON DELETE SET NULL,
     INDEX `idx_asignado_tarea` (`asignado_a`),
     INDEX `idx_estado_tarea` (`estado`),
+    INDEX `idx_prioridad_tarea` (`prioridad`),
     INDEX `idx_fecha_limite` (`fecha_limite`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- --------------------------------------------------------
 -- 12. Tabla de Proveedores de Internet & Enlaces WAN
 -- --------------------------------------------------------

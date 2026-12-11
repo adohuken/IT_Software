@@ -1,0 +1,559 @@
+================================================================================
+AUDITORÍA EXHAUSTIVA MÓDULO POR MÓDULO — SISTEMA "GESTIÓN IT"
+================================================================================
+Repositorio : c:\xampp\htdocs\IT_Software (GitHub: adohuken/IT_Software)
+Stack       : PHP 8.2 + PDO/MySQL + Tailwind CSS CDN + FontAwesome + SweetAlert2
+Entornos    : Local (XAMPP) y Producción (InfinityFree vía GitHub Actions FTP)
+Fecha       : 2026-12-11
+Alcance     : 100% de los archivos PHP, SQL, JS, CSS, CI/CD y BD MySQL en vivo
+================================================================================
+
+
+================================================================================
+1. RESUMEN EJECUTIVO Y ESTADO GENERAL
+================================================================================
+
+El sistema consta de ~55 archivos de código activo (~22,000+ líneas totales)
+organizados en 10 módulos funcionales, un Dashboard Ejecutivo, una capa Core
+(`config/`, `includes/`, `api/`) y una base de datos MySQL con 18 tablas activas.
+
+AVANCES YA CONSOLIDADOS (FORTALEZAS ACTUALES):
+  [+] Cifrado autenticado moderno con Sodium (crypto_secretbox) en config/security.php.
+  [+] Endpoint centralizado de revelado bajo demanda (api/reveal.php) sin
+      Security::decrypt() en los bucles de vistas HTML.
+  [+] Autenticación hardened en login.php (anti fuerza bruta 5 intentos/15 min,
+      HTTP 429, session_regenerate_id, cookies HttpOnly/SameSite=Strict).
+  [+] 0 alertas nativas alert() y 0 confirm() en todo el repositorio (SweetAlert2
+      global + Flash Messages convertidos a Toasts flotantes).
+  [+] 4 módulos ya modernizados y/o endurecidos con CSRF + POST + Clean SaaS UI:
+      - Dashboard Ejecutivo (index.php)
+      - Colaboradores (modules/empleados/)
+      - Microsoft 365 & Tenants Cloud (modules/credenciales/)
+      - Tareas IT (modules/tareas/)
+  [+] Menú lateral interactivo tipo Mini-Barra de Iconos (Icon Rail) en escritorio
+      y Drawer en móvil.
+
+BRECHAS CRÍTICAS PENDIENTES (RIESGO REAL EN PRODUCCIÓN):
+  [CRÍTICO-1] Secretos hardcodeados en el repositorio Git: clave maestra Sodium
+              en config/security.php y contraseña de BD InfinityFree en
+              config/conexion.php. Falta migrar a .env y proteger config/.htaccess.
+  [CRÍTICO-2] config/setup_db.php accesible desde navegador sin login ni restricción
+              CLI (y además apunta a ruta obsoleta database/schema.sql).
+  [CRÍTICO-3] BUG DESTRUCTIVO en modules/configuracion/reset.php: intenta excluir
+              la tabla `usuarios`, pero la tabla real es `equipo_it`. Si se ejecuta,
+              borra TODOS los administradores y bloquea el acceso al sistema. Además
+              no tiene CSRF ni validación de rol Administrador.
+  [CRÍTICO-4] modules/configuracion/restore.php ejecuta SQL arbitrario sin CSRF,
+              sin validación de rol, sin límite de tamaño ni MIME, y hace DROP TABLE
+              de todas las tablas antes de ejecutar el archivo subido.
+  [CRÍTICO-5] 7 controladores aún NO usan config/auth.php ni CSRF y aceptan
+              eliminaciones/cambios por GET: equipos, entregas, impresoras, internet,
+              infraestructura, usuarios y configuracion (guardar_sucursales/sistema/
+              reset/restore/backup).
+  [CRÍTICO-6] Tablas de seguridad `auditoria_accesos` y `login_attempts` NO existen
+              en la BD local (las migraciones 003 y 004 no están aplicadas en MySQL
+              actual): api/reveal.php falla silenciosamente al registrar auditoría y
+              login.php no puede persistir intentos fallidos hasta crear la tabla.
+  [ALTO-7]    3 vistas todavía serializan hashes `password_cifrado` en JSON dentro
+              de atributos `onclick`: impresoras, infraestructura y usuarios.
+  [ALTO-8]    Sin validación MIME real (`finfo`) ni límite de tamaño en subidas CSV
+              (equipos, empleados, credenciales, infraestructura) y sin RBAC estricto
+              en endpoints críticos (backup, reset, restore, guardar_sistema).
+
+CALIFICACIÓN GLOBAL ACTUAL POR ÁREA:
+  - Arquitectura y Organización : 8.0 / 10
+  - UI/UX y Consistencia Visual : 8.5 / 10 (Excelente en Dashboard/M365/Colab/Tareas;
+                                            pendiente pulir Equipos e Infraestructura)
+  - Seguridad (Zero Trust)      : 6.0 / 10 (Parcial: 3 módulos + Login blindados;
+                                            7 módulos y Config pendientes)
+  - Calidad de Código / Manten. : 6.8 / 10 (modules/infraestructura/index.php con
+                                            2,830 líneas y duplicidad con usuarios/)
+
+
+================================================================================
+2. INVENTARIO DE BASE DE DATOS MYSQL (ESTADO EN VIVO)
+================================================================================
+
+Tablas activas verificadas en `gestion_it` (18 tablas):
+  1.  asignaciones               :  75 filas
+  2.  credenciales_equipos       :   0 filas
+  3.  credenciales_personales    : 153 filas  (PIN PC, Gmail, Pass AG)
+  4.  credenciales_web           :  34 filas  (Bóveda IT)
+  5.  cuentas_m365               : 140 filas
+  6.  empleados                  : 146 filas
+  7.  empresas                   :   3 filas
+  8.  equipo_it                  :   5 filas  (Usuarios del sistema)
+  9.  equipos                    : 102 filas
+  10. impresoras                 :  11 filas
+  11. infraestructura_red        :  40 filas
+  12. proveedores_internet       :   0 filas  (Sin enlaces cargados aún)
+  13. recepciones_equipos        :   9 filas
+  14. redes_wifi                 :  15 filas
+  15. subredes                   :   6 filas
+  16. sucursales                 :  12 filas
+  17. tareas_it                  :   0 filas  (Migración 006 aplicada: 13 cols)
+  18. tenants                    :   3 filas
+
+HALLAZGOS DE BASE DE DATOS:
+  [!] TABLAS FALTANTES EN BD LOCAL:
+      - `auditoria_accesos` (definida en database/migrations/003_auditoria_accesos.sql)
+        NO existe en MySQL -> api/reveal.php registra error en error_log en cada
+        revelado de contraseña y no deja traza auditable.
+      - `login_attempts` (definida en database/migrations/004_login_attempts.sql)
+        NO existe en MySQL -> revisar si login.php la autocrea o falla el rate limit.
+  [!] `proveedores_internet` tiene 0 filas -> explica por qué el KPI de Conectividad
+      WAN en el Dashboard muestra 0 y la tabla de sedes muestra guiones "-".
+  [!] `database/backups/dump.sql` (33.5 KB) está versionado dentro del repo Git.
+      Riesgo: podría contener datos reales de clientes/empleados si no es de prueba.
+
+
+================================================================================
+3. MATRIZ COMPARATIVA DE SEGURIDAD Y CALIDAD POR MÓDULO
+================================================================================
+
+Leyenda: [OK] Cumple | [PARC] Parcial | [NO] Falta / Vulnerable | [N/A] No aplica
+
+Módulo / Archivo        | Líneas | auth.php | CSRF  | POST-Only | Sin Cipher JSON | Throwable | Sin CSS Roto | Estado
+------------------------|--------|----------|-------|-----------|-----------------|-----------|--------------|--------
+Core: login/auth        |   423  |   [OK]   | [OK]  |   [OK]    |      [OK]       |   [OK]    |     [OK]     | Sólido*
+Core: api/reveal.php    |   145  |   [NO]   | [PARC]|   [OK]    |      [OK]       |   [OK]    |     [N/A]    | Revisar
+Core: config/setup_db   |   280  |   [NO]   | [NO]  |   [NO]    |      [N/A]      |   [NO]    |     [N/A]    | CRÍTICO
+0. Dashboard (index)    |   731  |   [OK]   | [N/A] |   [N/A]   |      [OK]       |   [OK]    |     [OK]     | Óptimo
+1. Equipos              | 2,637  |   [NO]   | [NO]  |   [NO]    |      [OK]       |   [NO]    |     [NO]     | Medio
+2. Entregas             |   951  |   [NO]   | [NO]  |   [NO]    |      [OK]       |   [NO]    |     [OK]     | Medio
+3. Impresoras           |   886  |   [NO]   | [NO]  |   [NO]    |      [NO]       |   [NO]    |     [OK]     | Alto
+4. Internet + Ping      | 1,768  |   [NO]   | [NO]  |   [NO]    |      [OK]       |   [NO]    |     [OK]     | Medio
+5. Infraestructura      | 3,450  |   [NO]   | [NO]  |   [NO]    |      [NO]       |   [NO]    |     [OK]     | CRÍTICO
+6. Colaboradores        | 2,332  |   [OK]   | [OK]  |   [OK]    |      [OK]       |   [OK]    |     [OK]     | Óptimo
+7. M365 & Tenants       | 2,452  |   [OK]   | [OK]  |   [OK]    |      [OK]       |   [PARC]  |     [OK]     | Muy Bueno
+8. Usuarios (Legacy)    |   806  |   [NO]   | [NO]  |   [NO]    |      [NO]       |   [NO]    |     [OK]     | Duplicado
+9. Tareas IT            | 1,639  |   [OK]   | [OK]  |   [OK]    |      [OK]       |   [OK]    |     [OK]     | Óptimo
+10. Configuración       | 1,597  |   [NO]   | [NO]  |   [PARC]  |      [OK]       |   [NO]    |     [OK]     | CRÍTICO
+
+* login/auth requiere aplicar la migración 004_login_attempts.sql en MySQL si no
+  se autocrea la tabla.
+
+
+================================================================================
+4. AUDITORÍA DETALLADA — CAPA CORE, SEGURIDAD E INFRAESTRUCTURA
+================================================================================
+
+--- 4.1. config/conexion.php (126 líneas) ---
+Fortalezas:
+  + PDO con ATTR_EMULATE_PREPARES => false (prepared statements nativos reales),
+    ATTR_ERRMODE => ERRMODE_EXCEPTION y zona horaria sincronizada (-06:00).
+Hallazgos:
+  [CRÍTICO] Líneas 38-43: Credenciales de producción InfinityFree (`DB_USER`,
+            `DB_PASS = 'q2WuKNEtrmdR8b'`) hardcodeadas en texto plano en Git.
+  [ALTO]    No configura `ini_set('display_errors', '0')` en modo producción
+            (`!IS_LOCAL`), lo que puede filtrar rutas y errores PHP en pantalla.
+  [MEDIO]   Manejo de error de conexión con `die(...)` que puede exponer mensaje
+            técnico de PDO.
+  [MEDIO]   No existe archivo `config/.htaccess` (`Deny from all`) para impedir
+            acceso HTTP directo a scripts dentro de `config/`.
+
+--- 4.2. config/security.php (116 líneas) ---
+Fortalezas:
+  + Cifrado autenticado moderno con `sodium_crypto_secretbox` (XSalsa20-Poly1305)
+    prefijado `sod:` + fallback retrocompatible AES-256-CBC.
+  + Usa `Throwable` y `error_log()`.
+Hallazgos:
+  [CRÍTICO] Línea 10: Clave simétrica maestra `self::$encryption_key` hardcodeada
+            en el código fuente. Si el repo se filtra, toda la bóveda es descifrable.
+            Debe cargarse desde `.env` (`APP_ENCRYPTION_KEY`).
+
+--- 4.3. config/auth.php (189 líneas), login.php (234 líneas), logout.php (18 líneas) ---
+Fortalezas:
+  + Cookies de sesión seguras (`HttpOnly`, `SameSite=Strict`, `Secure` en HTTPS),
+    `session_regenerate_id(true)` al autenticar, rate limiting anti fuerza bruta
+    (5 intentos / 15 min -> HTTP 429) y funciones `csrf_token()`, `csrf_field()`,
+    `csrf_require()`, `require_login()`.
+Hallazgos:
+  [MEDIO]   `logout.php` usa `session_start()` manual en vez de `config/auth.php`
+            y ejecuta cierre de sesión por `GET` (riesgo menor de Logout CSRF).
+  [MEDIO]   `config/auth.php` debería agregar helper `require_admin()` para blindar
+            centralizadamente endpoints administrativos (Configuración, Backup,
+            Reset, Restore, Equipo IT).
+  [MEDIO]   Verificar presencia de tabla `login_attempts` en MySQL local/remoto.
+
+--- 4.4. config/setup_db.php (280 líneas) ---
+Hallazgos:
+  [CRÍTICO] Sin guardia CLI (`if (PHP_SAPI !== 'cli') { http_response_code(403); die(...); }`).
+            Cualquier visitante externo puede abrir `/config/setup_db.php` y
+            ejecutar `TRUNCATE TABLE` sobre el sistema.
+  [ALTO]    Línea 22 apunta a `database/schema.sql`, archivo que ya fue movido a
+            `database/schema/script_gestion_it.sql` (falla con excepción).
+  [MEDIO]   Captura `Exception` en lugar de `Throwable` y expone `$e->getMessage()`.
+
+--- 4.5. api/reveal.php (145 líneas) ---
+Fortalezas:
+  + POST estricto, whitelist cerrada de 10 recursos (m365, tenant, equipo,
+    equipo_bitlocker, bitlocker, web, personal, infraestructura, wifi, impresora),
+    cabeceras `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`,
+    `Throwable` sin filtrar errores internos.
+Hallazgos:
+  [ALTO]    Líneas 25-27: Usa `session_start()` manual en vez de `config/auth.php`.
+  [ALTO]    Línea 57: `if (!empty($_SESSION['csrf_token']))` — condicional permisivo;
+            debería exigir `csrf_require()` de forma incondicional.
+  [ALTO]    La tabla `auditoria_accesos` no existe en MySQL local (migración 003
+            pendiente de ejecutar), por lo que la auditoría de revelados no se
+            está grabando actualmente.
+
+--- 4.6. includes/header.php (615 líneas), includes/footer.php (462 líneas), includes/plantilla.php (126 líneas) ---
+Fortalezas:
+  + `header.php` carga `config/auth.php`, `<meta name="csrf-token">`, SweetAlert2,
+    Mini-Sidebar colapsable inline (inmune a caché) y captura segura de Flash
+    Messages con `strip_tags()` hacia Toasts flotantes.
+  + `footer.php` centraliza `TablePaginator`, `showToast()`, `showAlert()`,
+    `.btn-eliminar` y `.form-confirmar`.
+Hallazgos:
+  [MEDIO]   `includes/plantilla.php` (generador CSV) usa `session_start()` manual
+            en vez de `config/auth.php` y tiene `die()` si tipo es inválido.
+  [BAJO]    `includes/header.php` hace `require_once` pero además mantiene un `if`
+            manual de redirección a login (línea 199) que podría delegarse a
+            `require_login()`.
+  [BAJO]    `assets/js/app.js` (149 líneas) quedó mayormente redundante tras mover
+            el controlador de sidebar inline a `header.php`; conviene reconvertirlo
+            en módulo global de Event Delegation (Fase 3 XSS).
+
+--- 4.7. .github/workflows/deploy.yml (42 líneas) ---
+Fortalezas:
+  + Excluye correctamente `.git`, `database/`, `docs/`, `scratch/`, `*.sql`, `*.txt`.
+Hallazgos:
+  [ALTO]    Sube `config/setup_db.php` y `config/conexion.php` al servidor público
+            en `/htdocs/`. Debe añadirse `config/setup_db.php` a `exclude:` o
+            blindarlo estrictamente a CLI.
+
+
+================================================================================
+5. AUDITORÍA EXHAUSTIVA MÓDULO POR MÓDULO
+================================================================================
+
+--------------------------------------------------------------------------------
+MÓDULO 0: DASHBOARD EJECUTIVO (index.php — 731 líneas)
+--------------------------------------------------------------------------------
+Estado: ÓPTIMO (Recién rediseñado y optimizado)
+Fortalezas:
+  + 3 consultas SQL consolidadas con PDO Prepared Statements (sin N+1).
+  + Cero columnas de contraseñas consultadas ni expuestas.
+  + Filtros en cascada Empresa -> Sucursal vía GET.
+  + 4 KPIs Clean UI, gráfico Top 5 Sucursales con barras degradadas y tabla
+    "Directorio Operativo de Sedes" estilo SaaS moderno (jerarquía de totales,
+    conectividad limpia sin alarmar, hover interactivo por fila).
+  + Manejo de errores con `Throwable` y `error_log()`.
+Hallazgos menores:
+  [BAJO]    Líneas 663-673: Los botones de paginación ("Anterior" / "Siguiente")
+            en el footer de la tabla de sedes están deshabilitados (solo visuales).
+            Si crecen las sedes (>15), conviene conectarlos a `TablePaginator`.
+  [BAJO]    El conteo de KPI `total_llaves` incluye `cred_web` global aunque se
+            filtre por empresa/sucursal (porque `credenciales_web` no tiene
+            `sucursal_id`). Conviene aclararlo o filtrarlo si se asocia a sede.
+
+--------------------------------------------------------------------------------
+MÓDULO 1: INVENTARIO DE EQUIPOS (modules/equipos/ — 3 archivos, 2,637 líneas)
+  - index.php (1,772L) | guardar.php (633L) | imprimir_asignacion.php (232L)
+--------------------------------------------------------------------------------
+Estado: FUNCIONAL, PERO CON DEUDA DE SEGURIDAD Y CSS LEGACY
+Fortalezas:
+  + KPIs clicables, filtros combinados por estado/sucursal/depto/tipo/texto y
+    soporte de deep-link `?search=` desde Ficha 360°.
+  + Ya no expone `pc_pin_cifrado` en JSON (`unset()` aplicado) y oculta la
+    sección de Windows/PIN correctamente en Celulares/Periféricos.
+  + Alertas nativas ya reemplazadas por SweetAlert2.
+Hallazgos:
+  [CRÍTICO] `guardar.php` usa `session_start()` manual, NO exige `csrf_require()`
+            y acepta acciones destructivas por GET (`action=baja` o cambios de
+            estado sin verificación CSRF).
+  [ALTO]    `guardar.php` (`action=import_csv`): NO valida tamaño máximo (5 MB) ni
+            MIME real con `finfo_file()`.
+  [ALTO]    `guardar.php` usa `catch (Exception $e)` y `die($e->getMessage())`
+            exponiendo SQL interno al navegador.
+  [ALTO]    `index.php` tiene 2 clases CSS rotas que ya no existen en `styles.css`:
+            - Línea 573: `class="glass-panel rounded-2xl overflow-hidden"`
+            - Línea 952: `class="... grad-cyan-blue ..."` (botón "Guardar" sale sin
+              fondo de color!).
+  [MEDIO]   `index.php`: `json_encode($eq, JSON_HEX_APOS | JSON_HEX_QUOT)` omite
+            `JSON_HEX_TAG | JSON_HEX_AMP` y mantiene `onclick` con PHP incrustado.
+  [MEDIO]   `imprimir_asignacion.php` usa `session_start()` manual y `die()`.
+  [MEDIO]   `index.php` incluye `require_once '../../config/security.php'` (línea 8)
+            sin utilizarlo (código muerto).
+
+--------------------------------------------------------------------------------
+MÓDULO 2: RECEPCIÓN Y ENTREGAS (modules/entregas/ — 3 archivos, 951 líneas)
+  - index.php (572L) | guardar.php (102L) | imprimir_acta.php (277L)
+--------------------------------------------------------------------------------
+Estado: FUNCIONAL, PENDIENTE DE BLINDAJE CSRF/POST
+Fortalezas:
+  + Flujo completo de recepción -> entrega + generación de acta imprimible.
+  + Confirmación de borrado ya migrada a SweetAlert2 (`.btn-eliminar`).
+  + No maneja ni expone contraseñas.
+Hallazgos:
+  [CRÍTICO] `guardar.php` usa `session_start()` manual y NO valida token CSRF en
+            ninguna acción (`crear`, `entregar`, `editar`, `eliminar`).
+  [CRÍTICO] `guardar.php?accion=eliminar&id=X` borra registros por método `GET`
+            (vulnerable a CSRF por enlace/imagen).
+  [ALTO]    `guardar.php` usa `catch (Exception $e)` y filtra `$e->getMessage()`
+            en `$_SESSION['flash_error']`.
+  [MEDIO]   `index.php`: `json_encode($rec, JSON_HEX_APOS | JSON_HEX_QUOT)` sin
+            `JSON_HEX_TAG | JSON_HEX_AMP` y con PHP en atributos `onclick`.
+  [MEDIO]   `imprimir_acta.php`: usa `session_start()` manual y `die()`.
+
+--------------------------------------------------------------------------------
+MÓDULO 3: IMPRESORAS (modules/impresoras/ — 2 archivos, 886 líneas)
+  - index.php (766L) | guardar.php (120L)
+--------------------------------------------------------------------------------
+Estado: VULNERABLE (CSRF + GET DELETE + HASH EN HTML)
+Fortalezas:
+  + Revelado de contraseña admin bajo demanda vía `api/reveal.php` con CSRF header.
+  + Eliminación migrada a SweetAlert2 (`.btn-eliminar`) y sin `alert()`/`confirm()`.
+Hallazgos:
+  [CRÍTICO] `guardar.php` usa `session_start()` manual, NO valida CSRF y elimina
+            impresoras por `GET` (`guardar.php?action=delete_impresora&id=X`).
+  [ALTO]    `index.php`: la consulta SQL trae `password_cifrado` y lo inyecta en
+            el HTML dentro de `json_encode($imp, ...)` (falta reemplazar por
+            booleano `tiene_password` y `unset($imp['password_cifrado'])`).
+  [ALTO]    `index.php` llama `session_start()` manualmente a pesar de incluir
+            `header.php` (duplicado innecesario) y mantiene bloque HTML viejo de
+            `$_SESSION['flash_success']`/`flash_error` (código muerto, ya los
+            consume `header.php`).
+  [ALTO]    `guardar.php` usa `catch (Exception $e)` y expone `$e->getMessage()`.
+  [MEDIO]   `json_encode` en `index.php` omite `JSON_HEX_TAG | JSON_HEX_AMP`.
+
+--------------------------------------------------------------------------------
+MÓDULO 4: PROVEEDORES DE INTERNET & PING (modules/internet/ — 3 archivos, 1,768L)
+  - index.php (1,381L) | guardar.php (203L) | ping.php (184L)
+--------------------------------------------------------------------------------
+Estado: FUNCIONAL, PENDIENTE DE BLINDAJE CSRF/POST Y DATOS EN BD
+Fortalezas:
+  + `ping.php` valida correctamente IPs y hostnames (`FILTER_VALIDATE_IP` /
+    `FILTER_FLAG_HOSTNAME`) y escapa con `escapeshellarg()` antes de `exec()`,
+    mitigando Command Injection.
+  + Consola de ping interactiva y soporte multiplataforma Windows/Linux.
+Hallazgos:
+  [CRÍTICO] `guardar.php` usa `session_start()` manual, NO valida CSRF y permite
+            `action=eliminar` vía `GET` (`guardar.php?action=eliminar&id=X`).
+  [ALTO]    `guardar.php` captura `Exception` y filtra `$e->getMessage()`.
+  [MEDIO]   `ping.php` usa `session_start()` manual, acepta peticiones `GET` sin
+            CSRF ni rate limiting (un usuario autenticado podría lanzar pings
+            concurrentes que saturen workers PHP).
+  [MEDIO]   Compatibilidad producción: en InfinityFree `exec()` suele estar
+            bloqueado por `disable_functions`; conviene validar
+            `function_exists('exec')` y devolver un error JSON amigable.
+  [MEDIO]   `index.php` tiene `json_encode` sin `JSON_HEX_TAG | JSON_HEX_AMP` y
+            PHP en `onclick`.
+  [INFO]    La tabla `proveedores_internet` tiene actualmente **0 registros**.
+
+--------------------------------------------------------------------------------
+MÓDULO 5: INFRAESTRUCTURA, REDES, BÓVEDA Y EQUIPO IT (modules/infraestructura/)
+  - index.php (2,830 líneas / 186 KB!) | guardar.php (620 líneas)
+--------------------------------------------------------------------------------
+Estado: MAYOR DEUDA TÉCNICA Y RIESGO DEL SISTEMA (MONOLITO DE 3,450 LÍNEAS)
+Fortalezas:
+  + Centraliza 5 sub-módulos: Dispositivos IP/Servidores, Matriz de Subredes,
+    Redes Wi-Fi, Bóveda de Accesos IT y Equipo de IT.
+  + Usa `api/reveal.php` para revelar contraseñas y ya usa SweetAlert2.
+Hallazgos:
+  [CRÍTICO] `guardar.php` usa `session_start()` manual, NO exige `csrf_require()`
+            y permite **5 eliminaciones destructivas por `GET`**:
+            `delete_dispositivo`, `delete_boveda`, `delete_it_user`,
+            `delete_subred` y `delete_wifi`.
+  [CRÍTICO] **EXPOSICIÓN DE HASHES CIFRADOS EN HTML:** `index.php` selecciona
+            `password_cifrado` de dispositivos, credenciales web y redes Wi-Fi y
+            lo serializa en `json_encode()` dentro de atributos `onclick` sin
+            hacer `unset()`.
+  [CRÍTICO] **FUGA DE `password_hash` EN TAB EQUIPO IT:** en `index.php:1040`,
+            `editarUsuario(<?= json_encode($user, ...) ?>)` serializa TODA la fila
+            de `equipo_it` (revisar si incluye `password_hash` bcrypt en el DOM!).
+  [ALTO]    **ARCHIVO MONOLÍTICO (2,830 líneas):** ejecuta consultas y carga HTML/
+            modales pesados; debe modularizarse (o cargar consultas únicamente de
+            la pestaña activa `$tab`, igual que hicimos en `credenciales/index.php`).
+  [ALTO]    `guardar.php` (`import_infra_csv`, `import_web_csv`): sin validación
+            MIME real (`finfo`) ni límite de tamaño.
+  [ALTO]    `guardar.php` captura `Exception` y expone `$e->getMessage()` y usa
+            variables flash obsoletas (`flash_sys_ok`/`flash_sys_err`).
+  [ALTO]    **DUPLICIDAD DE MÓDULO:** las pestañas `boveda` y `equipo_it` duplican
+            exactamente lo mismo que el módulo `modules/usuarios/index.php`.
+  [MEDIO]   `index.php` llama `session_start()` redundante, tiene bloques muertos
+            de `flash_success`/`flash_error` y `json_encode` sin las 4 flags HEX.
+
+--------------------------------------------------------------------------------
+MÓDULO 6: COLABORADORES & ONBOARDING IT (modules/empleados/ — 2,332 líneas)
+  - index.php (1,820L) | guardar.php (512L)
+--------------------------------------------------------------------------------
+Estado: ÓPTIMO (Refactorizado, Blindado y Unificado)
+Fortalezas:
+  + `guardar.php` usa `config/auth.php`, POST estricto, `require_login()`,
+    `csrf_require()`, `Throwable` + `error_log()`, `action=baja` por POST.
+  + Cero hashes `*_cifrado` ni `clave_bitlocker` en SQL/HTML/JSON (solo flags
+    booleanos `tiene_*` + `unset()` defensivo + 4 flags `JSON_HEX_*`).
+  + Ficha 360° como centro de mando visual (Editar Datos, Gestionar Licencia ->
+    deep-link a M365, Ver en Inventario -> deep-link a Equipos, PIN solo en PCs).
+  + Wizard de Onboarding de 4 pestañas con footer fijo y detección automática de
+    equipo/M365 sin checkboxes.
+  + Filtros por URL (`?sucursal_id=` y `?search=`).
+Hallazgos menores pendientes:
+  [MEDIO]   `guardar.php` (`action=import_csv`): falta validar tamaño máximo (5 MB)
+            y MIME real con `finfo_file()` (Fase 4 del plan de seguridad).
+  [BAJO]    `index.php` mantiene atributos `onclick` inline en la tabla (migrable
+            a Event Delegation con `data-*` en la Fase 3 global de XSS).
+
+--------------------------------------------------------------------------------
+MÓDULO 7: MICROSOFT 365 & TENANTS CLOUD (modules/credenciales/ — 2,452 líneas)
+  - index.php (1,569L) | guardar.php (883L)
+--------------------------------------------------------------------------------
+Estado: MUY BUENO (Purgado -63%, Blindado y con Filtros Avanzados)
+Fortalezas:
+  + Reducido de 3,615 a 1,569 líneas eliminando 100% del código muerto y modales
+    duplicados; consultas condicionadas por pestaña (`m365` vs `tenants`).
+  + `guardar.php` protegido con `config/auth.php`, POST estricto y `csrf_require()`.
+  + Cero `password_cifrado` en HTML/JSON (solo booleano `tiene_password` + 4 flags
+    `JSON_HEX_*`).
+  + Panel de filtros combinables (accesos rápidos con conteo, búsqueda, dominio,
+    tipo de licencia, ciclo, asignación, estado) y deep-link `?edit_m365=<id>`.
+  + Separación clara de responsabilidades (Editar Licencia vs Ver Colaborador).
+Hallazgos pendientes:
+  [MEDIO]   `guardar.php` (883 líneas): todavía conserva acciones heredadas
+            (`add_eq`, `edit_eq`, `delete_eq`, `add_web`, `delete_web`,
+            `import_csv_eq`, `import_csv_web`) que ya se gestionan en otros
+            módulos; revisar si `configuracion/index.php` aún llama a
+            `import_csv_m365` / `import_csv_eq` antes de podar las no usadas.
+  [MEDIO]   `guardar.php`: subidas `import_csv_*` sin validación `finfo` ni límite
+            de 5 MB; revisar si algún `catch` todavía captura `Exception` en vez
+            de `Throwable`.
+
+--------------------------------------------------------------------------------
+MÓDULO 8: USUARIOS / EQUIPO IT (modules/usuarios/ — 3 archivos, 806 líneas)
+  - index.php (598L) | guardar.php (160L) | estado.php (48L)
+--------------------------------------------------------------------------------
+Estado: MÓDULO LEGACY DUPLICADO Y VULNERABLE
+Fortalezas:
+  + Verifica rol `Administrador` en acciones de usuarios y ya usa SweetAlert2
+    (`.form-confirmar`, `.btn-eliminar`, `showToast()`).
+Hallazgos:
+  [CRÍTICO] **DUPLICIDAD FUNCIONAL COMPLETA:** el menú lateral (`includes/header.php`)
+            ya apunta "Equipo de IT" a `modules/infraestructura/index.php?tab=equipo_it`
+            y "Bóveda de Accesos IT" a `modules/infraestructura/index.php?tab=boveda`.
+            Sin embargo `modules/usuarios/` sigue accesible por URL directa sin
+            protección CSRF.
+  [CRÍTICO] `guardar.php` y `estado.php` usan `session_start()` manual, NO exigen
+            CSRF y `guardar.php` permite `action=delete_web` vía `GET`.
+  [ALTO]    `index.php` expone `password_cifrado` dentro de `json_encode($cw)` y
+            posiblemente `password_hash` en `json_encode($user)`.
+  [ALTO]    Usa `die()` y expone `$e->getMessage()`.
+Recomendación:
+  -> Decidir una única fuente de verdad (consolidar en `modules/usuarios/` sacándolo
+     del monolito de `infraestructura`, o redirigir `modules/usuarios/index.php`
+     y eliminar archivos duplicados tras blindar el destino).
+
+--------------------------------------------------------------------------------
+MÓDULO 9: TAREAS IT & AUTOMATIZACIÓN (modules/tareas/ — 3 archivos, 1,639 líneas)
+  - index.php (1,032L) | guardar.php (292L) | alertas_cron.php (315L)
+--------------------------------------------------------------------------------
+Estado: ÓPTIMO (Recién Reconstruido al 100%)
+Fortalezas:
+  + `guardar.php`: POST estricto, `config/auth.php`, `require_login()`,
+    `csrf_require()`, CRUD completo (`add`, `editar`, `status`, `delete`),
+    recurrencia idempotente sin deriva de fechas, `Throwable` + `error_log()` +
+    Flash Toasts.
+  + `alertas_cron.php`: restringido a CLI o `CRON_SECRET_TOKEN` (HTTP 403 en web),
+    permisos `0775`, SMTP por `.env`, marca "Gestión IT", FontAwesome y cálculo
+    correcto de licencias M365 vencidas.
+  + `index.php`: 4 KPIs clicables, filtros combinables (texto, estado, prioridad,
+    categoría), tabla SaaS moderna con avatares, 0 clases CSS rotas, SweetAlert2
+    + POST para eliminar, actualización automática de vencidas y auto-migración.
+Hallazgos menores:
+  [INFO]    Para habilitar envío real de correos desde el cron, instalar PHPMailer
+            (`composer require phpmailer/phpmailer`) y definir variables SMTP +
+            `CRON_SECRET_TOKEN` en `.env`.
+
+--------------------------------------------------------------------------------
+MÓDULO 10: CONFIGURACIÓN, RESPALDOS Y SEDES (modules/configuracion/ — 1,597L)
+  - index.php (654L) | sucursales.php (467L) | guardar_sucursales.php (222L)
+  - restore.php (93L) | backup.php (83L) | reset.php (47L) | guardar_sistema.php (30L)
+--------------------------------------------------------------------------------
+Estado: RIESGO CRÍTICO DE SEGURIDAD Y PÉRDIDA DE DATOS
+Hallazgos:
+  [CRÍTICO] `reset.php` (línea 30): **BUG DE BLOQUEO TOTAL.** Excluye la tabla
+            `usuarios` en lugar de `equipo_it`. Ejecutarlo borra TODOS los usuarios
+            administradores y deja el sistema inaccesible. Además carece de CSRF,
+            carece de validación de rol `Administrador` y no pide confirmación de
+            contraseña del admin.
+  [CRÍTICO] `restore.php`: Sin CSRF, sin verificación de rol `Administrador`, sin
+            límite de tamaño ni validación MIME, hace `DROP TABLE` de toda la BD
+            antes de ejecutar `$pdo->exec($sqlContent)` (ejecución SQL arbitraria
+            con riesgo de dejar la BD vacía si el archivo falla).
+  [CRÍTICO] `guardar_sucursales.php`: Sin CSRF, sin `config/auth.php`, permite
+            `eliminar_sucursal` y `eliminar_empresa` por `GET`.
+  [CRÍTICO] `guardar_sistema.php`: Sin CSRF ni verificación de rol `Administrador`,
+            escribe código PHP en `config/system_config.php`.
+  [ALTO]    `backup.php`: Descarga volcado completo de TODA la BD (incluidos
+            hashes de usuarios y bóveda cifrada) vía `GET` sin validar rol
+            `Administrador` ni CSRF/POST.
+  [ALTO]    `index.php`: Los formularios de importación CSV para equipos,
+            infraestructura y bóveda apuntan a controladores que aún no tienen
+            CSRF; y solo el formulario de personal tiene `csrf_field()`.
+  [MEDIO]   `reset.php`, `restore.php`, `guardar_sistema.php` todavía escriben
+            `$_SESSION['flash_sys_ok']` / `$_SESSION['flash_sys_err']` (inconsistente
+            con el sistema global de Toasts `flash_success`/`flash_error` en
+            `header.php`).
+  [MEDIO]   `sucursales.php`: `json_encode` sin `JSON_HEX_TAG | JSON_HEX_AMP`.
+  [BAJO]    `backup.php` y `guardar_sistema.php` todavía mencionan `"CuentasIT"`.
+
+
+================================================================================
+6. HOJA DE RUTA PRIORIZADA PARA LLEGAR AL 100% ZERO TRUST
+================================================================================
+
+--- PRIORIDAD P0 — CRÍTICO (Hacer de inmediato, antes de exponer a más usuarios) ---
+1. Corregir `modules/configuracion/reset.php`: cambiar exclusión `'usuarios'` ->
+   `'equipo_it'`, exigir `require_login()`, rol `Administrador` y `csrf_require()`.
+2. Proteger `config/setup_db.php` con bloqueo CLI (`PHP_SAPI !== 'cli'`), corregir
+   ruta a `database/schema/script_gestion_it.sql` y excluirlo de `.github/workflows/deploy.yml`.
+3. Aplicar migraciones `003_auditoria_accesos.sql` y `004_login_attempts.sql` en
+   MySQL (local y producción) y exigir CSRF obligatorio en `api/reveal.php` usando
+   `config/auth.php`.
+4. Crear `.env` + `.env.example`, sacar credenciales de `config/conexion.php` y la
+   clave maestra de `config/security.php` hacia `.env`, crear `config/.htaccess`
+   (`Deny from all`) y desactivar `display_errors` en producción.
+5. Blindar `modules/configuracion/` (`restore.php`, `backup.php`, `guardar_sistema.php`,
+   `guardar_sucursales.php`) con `config/auth.php`, rol `Administrador`, POST y CSRF,
+   y unificar mensajes a `flash_success`/`flash_error`.
+
+--- PRIORIDAD P1 — ALTO (Completar Fase 2 y 3 de Seguridad en módulos restantes) ---
+6. Migrar a `config/auth.php` + POST estricto + `csrf_require()` + `Throwable` los
+   6 controladores restantes:
+   - `modules/equipos/guardar.php`
+   - `modules/entregas/guardar.php`
+   - `modules/impresoras/guardar.php`
+   - `modules/internet/guardar.php` (y `ping.php` POST + CSRF + chequeo `exec()`)
+   - `modules/infraestructura/guardar.php`
+   - `modules/usuarios/guardar.php` y `estado.php`
+   (Actualizar `.btn-eliminar` en `footer.php` para soportar envío `POST` + CSRF
+    mediante formulario dinámico cuando el botón tenga `data-method="POST"`!).
+7. Eliminar `password_cifrado` (y `password_hash`) de los JSON embebidos en HTML
+   en `modules/impresoras/index.php`, `modules/infraestructura/index.php` y
+   `modules/usuarios/index.php` (reemplazar por booleano `tiene_password`).
+
+--- PRIORIDAD P2 — MEDIO (Calidad, Modularización y Blindaje de Archivos) ---
+8. Añadir validación estricta de subidas (tamaño <= 5 MB, extensión y MIME real
+   con `finfo_file`) en todos los `import_csv` y en `restore.php`.
+9. Refactorizar el monolito `modules/infraestructura/index.php` (2,830 líneas):
+   - Ejecutar solo las consultas SQL de la pestaña activa `$tab`.
+   - Resolver la duplicidad con `modules/usuarios/` (eliminar el módulo duplicado
+     o separar limpiamente Bóveda y Equipo IT en sus propios archivos).
+10. Corregir las 2 clases CSS rotas restantes en `modules/equipos/index.php`
+    (`glass-panel` línea 573 y `grad-cyan-blue` línea 952) y eliminar `security.php`
+    no usado.
+
+--- PRIORIDAD P3 — MEJORA CONTINUA (XSS & UX Final) ---
+11. Completar `JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP` en
+    todos los `json_encode` restantes y migrar `onclick` con PHP a `data-*` +
+    Event Delegation en `assets/js/app.js`.
+12. Retirar `database/backups/dump.sql` del repositorio si contiene datos reales
+    (añadir `database/backups/*.sql` a `.gitignore`).
+13. Instalar PHPMailer y configurar `.env` si se desea recibir alertas diarias de
+    Tareas IT y renovaciones M365 por correo corporativo.
+
+================================================================================
+FIN DEL INFORME DE AUDITORÍA EXHAUSTIVA
+================================================================================

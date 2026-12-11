@@ -1,8 +1,13 @@
 <?php
 /**
  * Script de inicialización y poblamiento de la Base de Datos
- * Ejecutar localmente para crear las tablas e insertar datos de prueba.
+ * Solo ejecutable desde CLI (nunca accesible vía navegador web).
  */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    die('Acceso denegado.');
+}
 
 // Incluir archivos de conexión y seguridad
 require_once __DIR__ . '/conexion.php';
@@ -16,12 +21,12 @@ try {
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
     ]);
 
-    echo "Conectado al servidor MySQL...<br>";
+    echo "Conectado al servidor MySQL...\n";
 
     // Leer archivo SQL del esquema
-    $sql_path = dirname(__DIR__) . '/database/schema.sql';
+    $sql_path = dirname(__DIR__) . '/database/schema/script_gestion_it.sql';
     if (!file_exists($sql_path)) {
-        throw new Exception("No se encontró el archivo de esquema SQL en: $sql_path");
+        throw new RuntimeException("No se encontró el archivo de esquema SQL en: {$sql_path}");
     }
 
     $sql_schema = file_get_contents($sql_path);
@@ -129,7 +134,7 @@ try {
                 // Asegurar serial único
                 try {
                     $stmt_eq_ins->execute([$suc_id, $data['equipo_tipo'], $eq_marca, $eq_modelo, $eq_sn, 'Asignado', $notas_eq]);
-                } catch (Exception $e) {
+                } catch (Throwable $e) {
                     $eq_sn = 'SN-' . rand(1000, 9999) . '-' . substr($eq_sn, -4);
                     $stmt_eq_ins->execute([$suc_id, $data['equipo_tipo'], $eq_marca, $eq_modelo, $eq_sn, 'Asignado', $notas_eq]);
                 }
@@ -273,8 +278,10 @@ try {
         'Completada'
     ]);
 
-    echo "<br><b>Poblamiento de base de datos finalizado correctamente.</b>";
+    echo "\nPoblamiento de base de datos finalizado correctamente.\n";
 
-} catch (Exception $e) {
-    echo "<br><b style='color:red;'>Error en inicialización: " . $e->getMessage() . "</b>";
+} catch (Throwable $e) {
+    error_log('Error en setup_db.php: ' . $e->getMessage());
+    fwrite(STDERR, "Error en inicialización: revise el log de errores.\n");
+    exit(1);
 }

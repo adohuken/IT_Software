@@ -135,16 +135,16 @@ $menu_sections = [
             'boveda' => [
                 'titulo' => 'Bóveda Cifrada de Accesos IT',
                 'label'  => 'Bóveda de Accesos IT',
-                'url'    => BASE_URL . 'modules/infraestructura/index.php?tab=boveda',
+                'url'    => BASE_URL . 'modules/usuarios/index.php?tab=boveda',
                 'icono'  => 'fa-solid fa-vault',
-                'active' => (strpos($uri, '/infraestructura/') !== false && $current_tab === 'boveda')
+                'active' => (strpos($uri, '/usuarios/') !== false && $current_tab === 'boveda')
             ],
             'equipo_it' => [
                 'titulo' => 'Integrantes del Equipo de IT',
                 'label'  => 'Equipo de IT',
-                'url'    => BASE_URL . 'modules/infraestructura/index.php?tab=equipo_it',
+                'url'    => BASE_URL . 'modules/usuarios/index.php?tab=equipo',
                 'icono'  => 'fa-solid fa-user-shield',
-                'active' => ((strpos($uri, '/infraestructura/') !== false && $current_tab === 'equipo_it') || strpos($uri, '/usuarios/') !== false)
+                'active' => (strpos($uri, '/usuarios/') !== false && $current_tab !== 'boveda')
             ],
             'tareas' => [
                 'titulo' => 'Gestión de Tareas IT',
@@ -465,6 +465,8 @@ if (isset($_SESSION['user_nombre'])) {
         .ts-dropdown .option { padding: 0.5rem 1rem !important; }
         .ts-dropdown .option.active { background-color: #eff6ff !important; color: #2563eb !important; }
     </style>
+    <!-- SweetAlert2 para Modales de Confirmación y Notificaciones Toast -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body class="bg-[#f8fafc] text-slate-800 h-screen overflow-hidden flex antialiased">
 
@@ -592,34 +594,22 @@ if (isset($_SESSION['user_nombre'])) {
 
             <!-- ÁREA DE CONTENIDO DE LA PÁGINA -->
             <main class="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#f8fafc]">
-                <?php if (!empty($_SESSION['flash_success'])): ?>
-                    <div class="mb-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 flex items-center justify-between gap-3 text-sm shadow-xs animate-fade-in-up">
-                        <div class="flex items-center gap-3">
-                            <div class="h-8 w-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                <i class="fa-solid fa-circle-check text-sm"></i>
-                            </div>
-                            <span class="font-medium text-emerald-900"><?= $_SESSION['flash_success'] ?></span>
-                        </div>
-                        <button onclick="this.parentElement.remove()" class="h-7 w-7 rounded-lg hover:bg-emerald-100 text-emerald-500 hover:text-emerald-800 flex items-center justify-center transition">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-                    </div>
-                    <?php unset($_SESSION['flash_success']); ?>
-                <?php endif; ?>
-
-                <?php if (!empty($_SESSION['flash_error'])): ?>
-                    <div class="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 flex items-center justify-between gap-3 text-sm shadow-xs animate-fade-in-up">
-                        <div class="flex items-center gap-3">
-                            <div class="h-8 w-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                                <i class="fa-solid fa-triangle-exclamation text-sm"></i>
-                            </div>
-                            <span class="font-medium text-rose-900"><?= $_SESSION['flash_error'] ?></span>
-                        </div>
-                        <button onclick="this.parentElement.remove()" class="h-7 w-7 rounded-lg hover:bg-rose-100 text-rose-500 hover:text-rose-800 flex items-center justify-center transition">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-                    </div>
-                    <?php unset($_SESSION['flash_error']); ?>
-                <?php endif; ?>
+                <?php
+                $__it_flash_toasts = [];
+                if (!empty($_SESSION['flash_success'])) {
+                    $__it_flash_toasts[] = [
+                        'icon' => 'success',
+                        'text' => trim(strip_tags((string) $_SESSION['flash_success']))
+                    ];
+                    unset($_SESSION['flash_success']);
+                }
+                if (!empty($_SESSION['flash_error'])) {
+                    $__it_flash_toasts[] = [
+                        'icon' => 'error',
+                        'text' => trim(strip_tags((string) $_SESSION['flash_error']))
+                    ];
+                    unset($_SESSION['flash_error']);
+                }
+                ?>
 
 

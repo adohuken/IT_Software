@@ -97,6 +97,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
 
                 <form autocomplete="off" action="../equipos/guardar.php?action=import_csv&redirect=config" method="POST"
                     enctype="multipart/form-data" class="mt-8 space-y-4">
+                    <?= csrf_field() ?>
                     <div class="relative group/drop">
                         <input type="file" name="archivo_csv" accept=".csv, .xlsx, .xls" required
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
@@ -144,6 +145,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
 
                 <form autocomplete="off" action="../infraestructura/guardar.php?action=import_infra_csv&redirect=config" method="POST"
                     enctype="multipart/form-data" class="mt-8 space-y-4">
+                    <?= csrf_field() ?>
                     <div class="relative group/drop">
                         <input type="file" name="archivo_csv" accept=".csv, .xlsx, .xls" required
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
@@ -239,6 +241,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
 
                 <form autocomplete="off" action="../infraestructura/guardar.php?action=import_web_csv&redirect=config"
                     method="POST" enctype="multipart/form-data" class="mt-8 space-y-4">
+                    <?= csrf_field() ?>
                     <div class="relative group/drop">
                         <input type="file" name="archivo_csv" accept=".csv, .xlsx, .xls" required
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
@@ -268,11 +271,6 @@ $tab_activa = $_GET['tab'] ?? 'todos';
     </div>
 
     <!-- Sección 2: Ajustes y Mantenimiento -->
-    <?php
-    $flash_sys_ok = $_SESSION['flash_sys_ok'] ?? null;
-    $flash_sys_err = $_SESSION['flash_sys_err'] ?? null;
-    unset($_SESSION['flash_sys_ok'], $_SESSION['flash_sys_err']);
-    ?>
     <div class="space-y-6 border-t border-slate-200 pt-10">
         <div>
             <h2 class="text-lg font-bold text-slate-800 tracking-tight">Ajustes del Sistema y Mantenimiento</h2>
@@ -280,27 +278,13 @@ $tab_activa = $_GET['tab'] ?? 'todos';
                 datos.</p>
         </div>
 
-        <?php if ($flash_sys_ok): ?>
-            <div
-                class="flex items-center gap-3 p-3.5 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl text-emerald-500 text-xs font-semibold w-full md:w-1/2">
-                <i class="fa-solid fa-circle-check text-[14px]"></i>
-                <span><?= htmlspecialchars($flash_sys_ok) ?></span>
-            </div>
-        <?php endif; ?>
-        <?php if ($flash_sys_err): ?>
-            <div
-                class="flex items-center gap-3 p-3.5 bg-rose-500/5 border border-rose-500/10 rounded-2xl text-rose-500 text-xs font-semibold w-full md:w-1/2">
-                <i class="fa-solid fa-circle-xmark text-[14px]"></i>
-                <span><?= htmlspecialchars($flash_sys_err) ?></span>
-            </div>
-        <?php endif; ?>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <!-- Personalización de Marca -->
             <div
                 class="bg-white border border-slate-200 rounded-3xl p-6 h-full flex flex-col justify-between hover:shadow-2xl hover:border-cyan-500/30 transition-all duration-300">
                 <form autocomplete="off" action="guardar_sistema.php" method="POST"
                     class="space-y-5 flex-1 flex flex-col justify-between">
+                    <?= csrf_field() ?>
                     <div class="space-y-4">
                         <div class="flex items-center justify-between">
                             <div
@@ -446,6 +430,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
                 Cancelar
             </button>
             <form autocomplete="off" action="reset.php" method="POST" class="inline">
+                <?= csrf_field() ?>
                 <button type="submit"
                     class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition duration-200">
                     Confirmar Borrado
@@ -502,6 +487,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
             </div>
         <?php else: ?>
             <form autocomplete="off" action="restore.php" method="POST" enctype="multipart/form-data" onsubmit="document.getElementById('btnConfirmRestore').disabled = true; document.getElementById('btnConfirmRestore').innerHTML = '<i class=\'fa-solid fa-spinner fa-spin\'></i> Restaurando...';">
+                <?= csrf_field() ?>
                 <div class="space-y-4">
                     <div class="flex items-center gap-3">
                         <div
@@ -604,7 +590,7 @@ $tab_activa = $_GET['tab'] ?? 'todos';
                             btn.innerHTML = '<i class="fa-solid fa-check"></i> Listo';
                             btn.disabled = false;
                         } catch (error) {
-                            alert("Error al procesar archivo Excel.");
+                            showAlert('Error de archivo', 'Error al procesar archivo Excel.', 'error');
                             btn.innerHTML = originalText;
                             btn.disabled = false;
                             input.value = "";

@@ -5,7 +5,6 @@
  */
 
 require_once __DIR__ . '/../../includes/header.php';
-require_once __DIR__ . '/../../config/security.php';
 
 $db = Database::getConexion();
 
@@ -570,7 +569,7 @@ if ($ver_historial_id > 0) {
     <?php endif; ?>
 
     <!-- Tabla de Equipos -->
-    <div class="glass-panel rounded-2xl overflow-hidden">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left modern-table text-sm" id="tablaEquipos">
                 <thead>
@@ -613,7 +612,7 @@ if ($ver_historial_id > 0) {
                                 $badge = 'bg-rose-500/10 text-rose-500 border border-rose-500/20';
                             ?>
                             <tr class="hover:bg-cyan-50/60 cursor-pointer transition border-b border-slate-100 group"
-                                onclick='verDetalleEquipo(<?= json_encode($eq, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+                                onclick='verDetalleEquipo(<?= json_encode($eq, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'>
                                 <!-- # Numeración -->
                                 <td
                                     class="py-3.5 px-3 text-center text-xs font-mono font-bold text-slate-400 group-hover:text-cyan-600">
@@ -842,6 +841,7 @@ if ($ver_historial_id > 0) {
                 class="text-slate-400 hover:text-slate-800"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=add_eq" method="POST" class="p-6 space-y-4 overflow-y-auto">
+            <?= csrf_field() ?>
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label for="eq_tipo"
@@ -949,7 +949,7 @@ if ($ver_historial_id > 0) {
                 <button type="button" onclick="cerrarModal('modal-nuevo-equipo')"
                     class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-800 font-semibold text-sm transition border border-slate-200">Cancelar</button>
                 <button type="submit"
-                    class="flex-1 py-3 rounded-xl grad-cyan-blue text-slate-800 font-bold text-sm tracking-wide shadow-lg shadow-cyan-500/20 hover:opacity-90 transition">Guardar
+                    class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm tracking-wide shadow-sm transition">Guardar
                     Activo</button>
             </div>
         </form>
@@ -969,6 +969,7 @@ if ($ver_historial_id > 0) {
                     class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=assign" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="equipo_id" id="asig_eq_id">
             <div>
                 <label class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Equipo Seleccionado</label>
@@ -1038,6 +1039,7 @@ if ($ver_historial_id > 0) {
                     class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=return" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="equipo_id" id="dev_eq_id">
             <input type="hidden" name="asignacion_id" id="dev_asig_id">
             <div>
@@ -1257,9 +1259,14 @@ if ($ver_historial_id > 0) {
         <div class="flex gap-3 w-full">
             <button type="button" onclick="cerrarModal('modal-baja-equipo')"
                 class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">Cancelar</button>
-            <a id="btn_confirmar_baja" href="#"
-                class="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí,
-                dar de baja</a>
+            <form method="POST" action="guardar.php" class="flex-1 m-0">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="baja">
+                <input type="hidden" name="id" id="baja_eq_id" value="">
+                <button type="submit" id="btn_confirmar_baja"
+                    class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition shadow-lg shadow-rose-500/30 flex items-center justify-center">Sí,
+                    dar de baja</button>
+            </form>
         </div>
     </div>
 </div>
@@ -1277,6 +1284,7 @@ if ($ver_historial_id > 0) {
                     class="fa-solid fa-xmark"></i></button>
         </div>
         <form autocomplete="off" action="guardar.php?action=cambiar_estado" method="POST" class="p-6 space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="equipo_id" id="ce_eq_id">
             <div>
                 <label class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Activo</label>
@@ -1341,7 +1349,7 @@ if ($ver_historial_id > 0) {
     }
 
     function confirmarBaja(id) {
-        document.getElementById('btn_confirmar_baja').href = 'guardar.php?action=baja&id=' + id;
+        document.getElementById('baja_eq_id').value = id || '';
         abrirModal('modal-baja-equipo');
     }
 
@@ -1502,7 +1510,7 @@ if ($ver_historial_id > 0) {
                         input.value = data.password;
                     } else {
                         if (icon) icon.className = 'fa-solid fa-eye';
-                        alert('No se pudo descifrar o no está autorizado.');
+                        showToast('No se pudo descifrar o no está autorizado.', 'error');
                         return;
                     }
                 } catch (e) {
@@ -1701,14 +1709,17 @@ if ($ver_historial_id > 0) {
         const ubicacion = document.getElementById('eq_ns_ubicacion').value.trim();
 
         if (!empId || !nombre) {
-            alert('Por favor selecciona una empresa e ingresa el nombre de la sucursal.');
+            showToast('Por favor selecciona una empresa e ingresa el nombre de la sucursal.', 'warning');
             btn.disabled = false;
             btn.innerHTML = originalText;
             return;
         }
 
         try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('action', 'crear_sucursal');
             formData.append('empresa_id', empId);
             formData.append('nombre', nombre);
             formData.append('ubicacion', ubicacion);
@@ -1717,7 +1728,8 @@ if ($ver_historial_id > 0) {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
                 },
                 body: formData
             });
@@ -1737,12 +1749,12 @@ if ($ver_historial_id > 0) {
                 document.getElementById('eq_ns_ubicacion').value = '';
                 cerrarModalNuevaSucursalEquipos();
 
-                alert(`Sucursal "${data.nombre}" creada y seleccionada exitosamente.`);
+                showToast(`Sucursal "${data.nombre}" creada y seleccionada exitosamente.`, 'success');
             } else {
-                alert('Error: ' + (data.message || data.error || 'No se pudo crear la sucursal.'));
+                showAlert('No se pudo crear la sucursal', data.message || data.error || 'No se pudo crear la sucursal.', 'error');
             }
         } catch (err) {
-            alert('Error en la comunicación con el servidor: ' + err.message);
+            showAlert('Error de comunicación', 'Error en la comunicación con el servidor: ' + err.message, 'error');
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalText;

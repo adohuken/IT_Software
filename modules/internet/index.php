@@ -503,7 +503,7 @@ function obtenerEstiloISP($proveedor) {
 
                         <!-- Botones de Acción -->
                         <div class="flex items-center gap-1.5">
-                            <button type="button" onclick='abrirEditarEnlace(<?= json_encode($e, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+                            <button type="button" onclick='abrirEditarEnlace(<?= json_encode($e, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
                                 class="h-8 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 transition shadow-xs flex items-center gap-1.5"
                                 title="Editar enlace">
                                 <i class="fa-solid fa-pen-to-square text-xs text-slate-500"></i>
@@ -537,6 +537,7 @@ function obtenerEstiloISP($proveedor) {
         </div>
 
         <form autocomplete="off" action="guardar.php?action=crear" method="POST" class="p-6 space-y-5 overflow-y-auto">
+            <?= csrf_field() ?>
             <!-- 1. Empresa & Sucursal -->
             <div>
                 <h4 class="text-xs font-bold text-cyan-800 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
@@ -741,6 +742,7 @@ function obtenerEstiloISP($proveedor) {
         </div>
 
         <form autocomplete="off" action="guardar.php?action=editar" method="POST" class="p-6 space-y-5 overflow-y-auto">
+            <?= csrf_field() ?>
             <input type="hidden" name="id" id="ee_id">
 
             <!-- 1. Empresa & Sucursal -->
@@ -936,7 +938,12 @@ function obtenerEstiloISP($proveedor) {
         </div>
         <div class="flex gap-2.5 pt-2">
             <button type="button" onclick="cerrarModal('modal-eliminar-enlace')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">Cancelar</button>
-            <a href="#" id="del_isp_btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-md transition flex items-center justify-center">Sí, eliminar</a>
+            <form method="POST" action="guardar.php" class="flex-1 m-0">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="eliminar">
+                <input type="hidden" name="id" id="del_isp_id" value="">
+                <button type="submit" id="del_isp_btn" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-md transition flex items-center justify-center">Sí, eliminar</button>
+            </form>
         </div>
     </div>
 </div>
@@ -1144,7 +1151,7 @@ function obtenerEstiloISP($proveedor) {
 
     function confirmarEliminarEnlace(id, descripcion) {
         document.getElementById('del_isp_msg').innerText = `¿Seguro que deseas eliminar el enlace de "${descripcion}"?`;
-        document.getElementById('del_isp_btn').href = `guardar.php?action=eliminar&id=${id}`;
+        document.getElementById('del_isp_id').value = id || '';
         abrirModal('modal-eliminar-enlace');
     }
 
@@ -1243,7 +1250,7 @@ function obtenerEstiloISP($proveedor) {
 
     function lanzarPingDesdeTarjeta(host, label, ip, gateway, dns1, dns2) {
         if (!host || host === '--') {
-            alert('Este enlace no tiene una dirección IP o Gateway configurado aún.');
+            showToast('Este enlace no tiene una dirección IP o Gateway configurado aún.', 'warning');
             return;
         }
         abrirConsolaPingModal(host, label, { ip, gateway, dns1, dns2 });
@@ -1281,13 +1288,18 @@ function obtenerEstiloISP($proveedor) {
         term.innerHTML = `<span class="text-cyan-400 font-bold">[${timestamp}] $ ping -n 4 ${host}</span>\n<span class="text-slate-400">Iniciando diagnóstico ICMP hacia <strong>${host}</strong>${label ? ' [' + label + ']' : ''}...</span>\n`;
         term.scrollTop = term.scrollHeight;
 
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const formData = new URLSearchParams();
+        formData.append('csrf_token', csrfToken);
         formData.append('host', host);
         formData.append('label', label || '');
 
         fetch('ping.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRF-TOKEN': csrfToken
+            },
             body: formData.toString()
         })
         .then(r => r.json())

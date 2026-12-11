@@ -2,14 +2,11 @@
 /**
  * Hoja de Impresión: Constancia de Entrega de Equipo
  */
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 
 // Validar sesión activa
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
-}
+require_login();
 
 if (!isset($_GET['id'])) {
     die("ID de asignación no proporcionado.");

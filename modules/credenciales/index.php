@@ -1154,7 +1154,7 @@ if ($tab === 'm365') {
                 plainPass = await revealPasswordApi(tipo, id);
                 if (plainPass === null) {
                     icon.className = prevClass;
-                    alert('No se pudo descifrar o no está autorizado.');
+                    showToast('No se pudo descifrar o no está autorizado.', 'error');
                     return;
                 }
                 span.setAttribute('data-loaded-pass', plainPass);
@@ -1184,7 +1184,7 @@ if ($tab === 'm365') {
             plainPass = await revealPasswordApi(tipo, id);
             icon.className = originalClass;
             if (plainPass === null) {
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
             span.setAttribute('data-loaded-pass', plainPass);
@@ -1212,7 +1212,7 @@ if ($tab === 'm365') {
                 inp.value = plain;
             } else {
                 if (ico) ico.className = prevClass;
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
         }

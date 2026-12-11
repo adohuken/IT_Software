@@ -93,9 +93,63 @@ function is_logged_in(): bool {
 function require_login(): void {
     if (!is_logged_in()) {
         // Determinar ruta relativa a login.php
-        $loginUrl = defined('BASE_URL') ? BASE_URL . 'login.php' : '/IT_Software/login.php';
+        $loginUrl = defined('BASE_URL') ? BASE_URL . 'login.php' : '/it_software/login.php';
         header("Location: {$loginUrl}");
         exit;
+    }
+}
+
+/**
+ * Exige que el usuario autenticado tenga rol Administrador
+ */
+function require_admin(): void {
+    require_login();
+    if (($_SESSION['user_rol'] ?? '') !== 'Administrador') {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'desconocida';
+        $uid = (int) ($_SESSION['user_id'] ?? 0);
+        error_log("Alerta de Seguridad: Acceso denegado (requiere Administrador) para user_id={$uid} desde IP={$ip}");
+        http_response_code(403);
+        $_SESSION['flash_error'] = 'Acceso denegado: esta acción requiere permisos de Administrador.';
+        $fallback = defined('BASE_URL') ? BASE_URL . 'index.php' : '/it_software/index.php';
+        header("Location: {$fallback}");
+        exit;
+    }
+}
+
+/**
+ * Garantiza que las tablas de seguridad (login_attempts y auditoria_accesos) existan
+ */
+function ensure_security_tables(PDO $db): void {
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+    try {
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                ip VARCHAR(45) NOT NULL,
+                email VARCHAR(150) NOT NULL,
+                fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_ip_fecha (ip, fecha)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS auditoria_accesos (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NULL,
+                tipo VARCHAR(50) NOT NULL,
+                target_id INT NOT NULL,
+                ip VARCHAR(45) NOT NULL,
+                fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_user (user_id),
+                INDEX idx_tipo_target (tipo, target_id),
+                INDEX idx_fecha (fecha)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+    } catch (Throwable $e) {
+        error_log("Error verificando tablas de seguridad: " . $e->getMessage());
     }
 }
 
@@ -143,6 +197,7 @@ function logout_user(): void {
  * (Límite: 5 intentos fallidos en los últimos 15 minutos)
  */
 function check_login_rate_limit(PDO $db, string $ip): bool {
+    ensure_security_tables($db);
     try {
         $stmt = $db->prepare("
             SELECT COUNT(*) 
@@ -162,6 +217,7 @@ function check_login_rate_limit(PDO $db, string $ip): bool {
  * Registra un intento fallido de login en la base de datos
  */
 function record_login_failure(PDO $db, string $ip, string $email): void {
+    ensure_security_tables($db);
     try {
         $stmt = $db->prepare("
             INSERT INTO login_attempts (ip, email, fecha) 
@@ -186,4 +242,76 @@ function clear_login_failures(PDO $db, string $ip): void {
     } catch (Throwable $e) {
         error_log("Error limpiando login_failures: " . $e->getMessage());
     }
+}
+
+/**
+ * Valida estrictamente una subida de archivo CSV (o XLSX opcionalmente):
+ * - Error de carga PHP y archivo subido legítimo
+ * - Tamaño máximo de 5 MB (5 * 1024 * 1024) y archivo no vacío
+ * - Extensión permitida y MIME-Type real mediante finfo_file()
+ *
+ * @return string|null Mensaje de error legible si falla, o null si es válido.
+ */
+function validate_csv_upload(?array $file, bool $allowXlsx = false, int $maxBytes = 5242880): ?string {
+    if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return 'Debe seleccionar un archivo válido.';
+    }
+
+    $size = (int) ($file['size'] ?? 0);
+    if ($size <= 0) {
+        return 'El archivo subido está vacío.';
+    }
+    if ($size > $maxBytes) {
+        $maxMb = (int) round($maxBytes / (1024 * 1024));
+        return "El archivo supera el límite máximo permitido ({$maxMb} MB).";
+    }
+
+    $tmpPath = (string) ($file['tmp_name'] ?? '');
+    if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+        return 'Carga de archivo no válida.';
+    }
+
+    $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $allowedExts = $allowXlsx ? ['csv', 'xlsx'] : ['csv'];
+    if (!in_array($ext, $allowedExts, true)) {
+        return $allowXlsx
+            ? 'Formato inválido. Solo se permiten archivos .csv o .xlsx.'
+            : 'Formato inválido. Solo se permiten archivos .csv.';
+    }
+
+    $csvMimes = [
+        'text/csv',
+        'application/vnd.ms-excel',
+        'text/plain',
+        'application/csv',
+        'text/x-csv',
+        'text/comma-separated-values',
+    ];
+    $xlsxMimes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/zip',
+        'application/octet-stream',
+    ];
+
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (string) finfo_file($finfo, $tmpPath) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+        $allowedMimes = ($ext === 'xlsx') ? $xlsxMimes : $csvMimes;
+        if ($mime !== '' && !in_array($mime, $allowedMimes, true)) {
+            error_log("CSV upload bloqueado por MIME inválido: ext={$ext}, mime={$mime}");
+            return 'Formato de archivo inválido (contenido no coincide con CSV).';
+        }
+    }
+
+    if ($ext === 'csv') {
+        $sample = @file_get_contents($tmpPath, false, null, 0, 2048);
+        if ($sample !== false && strpos($sample, "\0") !== false) {
+            return 'El archivo contiene datos binarios no permitidos.';
+        }
+    }
+
+    return null;
 }

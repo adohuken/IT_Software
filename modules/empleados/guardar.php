@@ -281,9 +281,11 @@ try {
 
         // 1.5. Importar Personal desde CSV
         if ($action === 'import_csv') {
-            if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-                $_SESSION['flash_error'] = "Debe seleccionar un archivo válido.";
-                header('Location: index.php');
+            $redirectCfg = ($_GET['redirect'] ?? '') === 'config';
+            $retImport = $redirectCfg ? BASE_URL . 'modules/configuracion/index.php' : 'index.php';
+            if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+                $_SESSION['flash_error'] = $errCsv;
+                header('Location: ' . $retImport);
                 exit;
             }
 

@@ -1202,7 +1202,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                 inp.value = plain;
             } else {
                 if (ico) ico.className = originalIco;
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
         }
@@ -1228,7 +1228,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
             if (pass !== null) {
                 inp.value = pass;
             } else {
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
         }
@@ -1253,7 +1253,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                 el.innerText = plain;
                 el.classList.add('text-amber-800');
             } else {
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
             }
         } else {
             el.innerText = '••••••••';

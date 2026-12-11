@@ -1,11 +1,21 @@
 <?php
 /**
  * Endpoint para Diagnóstico de Conectividad y Ping ICMP
- * Permite probar conectividad hacia IPs públicas, gateways, DNS y hosts.
+ * Zero Trust: auth.php, POST estricto, CSRF obligatorio, bloqueo loopback/link-local y guard de exec().
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 header('Content-Type: application/json; charset=utf-8');
+
+// 0. Exigir método POST
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    echo json_encode([
+        'success' => false,
+        'error'   => 'Método no permitido. Solo se acepta POST.'
+    ]);
+    exit;
+}
 
 // 1. Validar sesión de usuario
 if (!isset($_SESSION['user_id'])) {
@@ -17,11 +27,22 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// 2. Obtener y validar el destino (IP o Hostname)
-$host = trim($_POST['host'] ?? $_GET['host'] ?? '');
-$targetLabel = trim($_POST['label'] ?? $_GET['label'] ?? '');
+// 1.5 Validar token CSRF
+$csrfToken = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+if (!csrf_verify(is_string($csrfToken) ? $csrfToken : null)) {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'error'   => 'Token de seguridad (CSRF) inválido o expirado.'
+    ]);
+    exit;
+}
 
-if (empty($host)) {
+// 2. Obtener y validar el destino (IP o Hostname)
+$host = trim((string) ($_POST['host'] ?? ''));
+$targetLabel = trim((string) ($_POST['label'] ?? ''));
+
+if ($host === '') {
     http_response_code(400);
     echo json_encode([
         'success' => false,
@@ -48,7 +69,62 @@ if (!$esIp && !$esHost) {
     exit;
 }
 
-// 3. Preparar comando según el Sistema Operativo
+// 2.5 Bloquear loopback (127.0.0.0/8, ::1, localhost) y link-local (169.254.0.0/16, fe80::/10)
+$isBlockedTarget = function (string $target): bool {
+    $lower = strtolower(trim($target));
+    if ($lower === 'localhost' || str_ends_with($lower, '.localhost') || $lower === '::1' || $lower === '0.0.0.0') {
+        return true;
+    }
+    if (filter_var($lower, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        $long = ip2long($lower);
+        if ($long !== false) {
+            // 127.0.0.0/8 (loopback), 169.254.0.0/16 (link-local / cloud metadata), 0.0.0.0/8
+            if (($long & 0xFF000000) === 0x7F000000) return true;
+            if (($long & 0xFFFF0000) === 0xA9FE0000) return true;
+            if (($long & 0xFF000000) === 0x00000000) return true;
+        }
+    }
+    if (filter_var($lower, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+        if ($lower === '::1' || $lower === '::' || preg_match('/^fe[89ab][0-9a-f]:/i', $lower)) {
+            return true;
+        }
+    }
+    return false;
+};
+
+if ($isBlockedTarget($hostClean)) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'error'   => 'Destino no permitido (direcciones de loopback o link-local bloqueadas por seguridad).'
+    ]);
+    exit;
+}
+
+if (!$esIp) {
+    $resolvedIp = @gethostbyname($hostClean);
+    if ($resolvedIp !== $hostClean && $isBlockedTarget($resolvedIp)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error'   => 'El host resuelve a una dirección interna restringida (loopback/link-local).'
+        ]);
+        exit;
+    }
+}
+
+// 3. Verificar disponibilidad de exec() (hosting compartido como InfinityFree puede deshabilitarlo)
+$disabledFns = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+if (!function_exists('exec') || in_array('exec', $disabledFns, true)) {
+    http_response_code(501);
+    echo json_encode([
+        'success' => false,
+        'error'   => 'El diagnóstico ICMP (ping) no está disponible en este entorno de servidor (función exec deshabilitada).'
+    ]);
+    exit;
+}
+
+// 4. Preparar comando según el Sistema Operativo
 $isWindows = (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
 $escapedHost = escapeshellarg($hostClean);
 
@@ -60,12 +136,12 @@ if ($isWindows) {
     $cmd = "ping -c 4 -W 2 " . $escapedHost;
 }
 
-// 4. Ejecutar el comando de manera segura
+// 5. Ejecutar el comando de manera segura
 $startTime = microtime(true);
 $outputLines = [];
 $returnCode = 0;
 
-exec($cmd, $outputLines, $returnCode);
+@exec($cmd, $outputLines, $returnCode);
 $duration = round((microtime(true) - $startTime) * 1000); // ms totales de ejecución
 
 // 5. Procesar y normalizar la codificación de la salida a UTF-8

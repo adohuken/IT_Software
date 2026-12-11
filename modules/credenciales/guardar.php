@@ -386,8 +386,8 @@ try {
 
         // 4. Importar Credenciales de Equipos desde CSV
         if ($action === 'import_csv_eq') {
-            if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-                $_SESSION['flash_error'] = "Debe seleccionar un archivo CSV válido.";
+            if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+                $_SESSION['flash_error'] = $errCsv;
                 header('Location: index.php?tab=equipos');
                 exit;
             }
@@ -511,8 +511,8 @@ try {
 
         // 5. Importar Credenciales Web desde CSV
         if ($action === 'import_csv_web') {
-            if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-                $_SESSION['flash_error'] = "Debe seleccionar un archivo CSV válido.";
+            if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+                $_SESSION['flash_error'] = $errCsv;
                 header('Location: index.php?tab=web');
                 exit;
             }
@@ -609,8 +609,8 @@ try {
 
         // 6. Importar Cuentas M365 desde CSV
         if ($action === 'import_csv_m365') {
-            if (!isset($_FILES['archivo_csv']) || $_FILES['archivo_csv']['error'] !== UPLOAD_ERR_OK) {
-                $_SESSION['flash_error'] = "Debe seleccionar un archivo CSV válido.";
+            if ($errCsv = validate_csv_upload($_FILES['archivo_csv'] ?? null, false)) {
+                $_SESSION['flash_error'] = $errCsv;
                 header('Location: index.php?tab=m365');
                 exit;
             }

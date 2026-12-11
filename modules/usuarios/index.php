@@ -4,39 +4,66 @@
  * Dashboard del equipo de sistemas, administración de operadores IT y almacén de accesos web cifrados.
  */
 
-session_start();
+require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
-require_once __DIR__ . '/../../config/security.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ' . BASE_URL . 'login.php');
-    exit;
-}
+require_login();
 
-// Redirección unificada al módulo moderno de Equipo de IT
-header('Location: ' . BASE_URL . 'modules/infraestructura/index.php?tab=equipo_it');
-exit;
+$db = Database::getConexion();
+$tab = (($_GET['tab'] ?? 'equipo') === 'boveda') ? 'boveda' : 'equipo';
+$filtro_user_it = trim((string) ($_GET['user_it'] ?? 'all'));
 
-// 1. Cargar Usuarios de IT
+// 1. Cargar Usuarios de IT con conteo de credenciales asignadas (sin password_hash)
 try {
-    $stmt = $db->query("SELECT * FROM equipo_it ORDER BY id ASC");
+    $stmt = $db->query("
+        SELECT it.id, it.nombre, it.email, it.rol, it.estado,
+               (SELECT COUNT(*) FROM credenciales_web WHERE usuario_it_id = it.id) AS total_credenciales
+        FROM equipo_it it
+        ORDER BY it.id ASC
+    ");
     $usuarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
-} catch (Exception $e) {
-    die("Error al consultar equipo de IT: " . $e->getMessage());
+} catch (Throwable $e) {
+    error_log('Error en modules/usuarios/index.php (equipo_it): ' . $e->getMessage());
+    $usuarios = [];
 }
 
-// 2. Cargar Credenciales Web y Portales de IT
-try {
-    $stmtWeb = $db->query("SELECT * FROM credenciales_web ORDER BY plataforma ASC");
-    $cred_web_raw = $stmtWeb->fetchAll(PDO::FETCH_ASSOC);
-    
-    $cred_web = [];
-    foreach ($cred_web_raw as $cw) {
-        $cw['tiene_password'] = !empty($cw['password_cifrado']);
-        $cred_web[] = $cw;
+// 2. Cargar Credenciales Web SOLO si la pestaña activa es Bóveda (en Equipo solo COUNT)
+$cred_web = [];
+$total_boveda = 0;
+$total_compartidas = 0;
+
+if ($tab === 'boveda') {
+    try {
+        $stmtWeb = $db->query("
+            SELECT cw.id, cw.plataforma, cw.url_acceso, cw.usuario, cw.usuario_it_id,
+                   cw.password_cifrado, cw.notas,
+                   it.nombre AS it_nombre, it.rol AS it_rol
+            FROM credenciales_web cw
+            LEFT JOIN equipo_it it ON cw.usuario_it_id = it.id
+            ORDER BY cw.plataforma ASC
+        ");
+        $cred_web_raw = $stmtWeb->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($cred_web_raw as $cw) {
+            $cw['tiene_password'] = !empty($cw['password_cifrado']);
+            unset($cw['password_cifrado']);
+            if (empty($cw['usuario_it_id'])) {
+                $total_compartidas++;
+            }
+            $cred_web[] = $cw;
+        }
+        $total_boveda = count($cred_web);
+    } catch (Throwable $e) {
+        error_log('Error en modules/usuarios/index.php (credenciales_web): ' . $e->getMessage());
+        $cred_web = [];
     }
-} catch (Exception $e) {
-    $cred_web = [];
+} else {
+    try {
+        $total_boveda = (int) $db->query("SELECT COUNT(*) FROM credenciales_web")->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('Error en modules/usuarios/index.php (count credenciales_web): ' . $e->getMessage());
+        $total_boveda = 0;
+    }
 }
 
 $current_page = 'usuarios';
@@ -58,7 +85,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <button onclick="document.getElementById('modalNuevoUsuario').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-lg shadow-blue-500/20 transition flex items-center gap-2">
                 <i class="fa-solid fa-user-plus"></i> + Nuevo Integrante IT
             </button>
-            <button onclick="document.getElementById('modalNuevaCredWeb').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2">
+            <button onclick="abrirModalNuevaWeb()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2">
                 <i class="fa-solid fa-globe"></i> + Nueva Credencial Web
             </button>
         </div>
@@ -70,7 +97,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <i class="fa-solid fa-user-shield"></i> Operadores de IT (<?= count($usuarios) ?>)
         </a>
         <a href="?tab=boveda" class="pb-3 flex items-center gap-2 border-b-2 transition <?= $tab === 'boveda' ? 'border-cyan-600 text-cyan-600' : 'border-transparent text-slate-400 hover:text-slate-600' ?>">
-            <i class="fa-solid fa-vault"></i> Bóveda de Portales Web & Claves (<?= count($cred_web) ?>)
+            <i class="fa-solid fa-vault"></i> Bóveda de Portales Web & Claves (<?= $total_boveda ?>)
         </a>
     </div>
 
@@ -127,23 +154,65 @@ require_once __DIR__ . '/../../includes/header.php';
                                 </span>
                             <?php endif; ?>
                         </div>
+
+                        <!-- Resumen de Credenciales Web Asignadas -->
+                        <div class="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center text-xs font-bold">
+                                    <i class="fa-solid fa-key"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Credenciales Web</p>
+                                    <p class="text-[10px] text-slate-400">Portales & servicios asignados</p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-xl text-xs font-black <?= (int)$user['total_credenciales'] > 0 ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' : 'bg-slate-100 text-slate-500' ?>">
+                                <?= (int) $user['total_credenciales'] ?> asignada<?= (int)$user['total_credenciales'] === 1 ? '' : 's' ?>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span class="text-slate-400 font-mono text-[11px]">ID #<?= str_pad($user['id'], 3, '0', STR_PAD_LEFT) ?></span>
+                        <span class="text-slate-400 font-mono text-[11px]">ID #<?= str_pad((string)$user['id'], 3, '0', STR_PAD_LEFT) ?></span>
                         
                         <div class="flex items-center gap-1">
+                            <a href="?tab=boveda&user_it=<?= (int) $user['id'] ?>" class="px-2.5 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-bold transition flex items-center gap-1 text-xs" title="Ver credenciales de este integrante">
+                                <i class="fa-solid fa-vault"></i> Bóveda
+                            </a>
+                            <button type="button" onclick="abrirModalNuevaWeb(<?= (int) $user['id'] ?>)" class="p-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-600 hover:text-white text-cyan-700 transition" title="Asignar nueva credencial a <?= htmlspecialchars($user['nombre']) ?>">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
                             <?php if (!$isMainAdmin): ?>
-                                <button onclick='abrirModalEditar(<?= json_encode($user, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' 
-                                        class="px-3 py-1.5 rounded-xl text-blue-600 hover:bg-blue-50 border border-slate-200 text-xs font-bold transition flex items-center gap-1">
-                                    <i class="fa-solid fa-pen-to-square"></i> Editar
+                                <?php unset($user['password_hash']); ?>
+                                <button onclick='abrirModalEditar(<?= json_encode($user, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
+                                        class="px-2.5 py-1.5 rounded-xl text-blue-600 hover:bg-blue-50 border border-slate-200 text-xs font-bold transition flex items-center gap-1" title="Editar Integrante">
+                                    <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                                 <?php if (!$isSelf): ?>
-                                    <form autocomplete="off" action="estado.php" method="POST" class="inline" onsubmit="return confirm('¿Desea cambiar el estado operativo de este usuario?');">
-                                        <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
+                                    <form autocomplete="off" action="estado.php" method="POST"
+                                          class="form-confirmar inline"
+                                          data-titulo="¿Cambiar estado?"
+                                          data-mensaje="¿Desea cambiar el estado operativo de este usuario?"
+                                          data-confirm-text="Sí, cambiar">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="user_id" value="<?= (int) $user['id'] ?>">
                                         <input type="hidden" name="nuevo_estado" value="<?= $user['estado'] === 'Activo' ? 'Inactivo' : 'Activo' ?>">
-                                        <button type="submit" class="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="Cambiar Estado">
+                                        <button type="submit" class="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition" title="Cambiar Estado">
                                             <i class="fa-solid fa-ban"></i>
+                                        </button>
+                                    </form>
+                                    <form autocomplete="off" action="guardar.php" method="POST"
+                                          class="form-confirmar inline"
+                                          data-titulo="¿Estás seguro?"
+                                          data-mensaje="¿Desea eliminar a este integrante del equipo IT? Esta acción no se puede deshacer."
+                                          data-confirm-text="Sí, eliminar"
+                                          data-confirm-color="#ef4444"
+                                          data-icon="warning">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="action" value="delete_user">
+                                        <input type="hidden" name="id" value="<?= (int) $user['id'] ?>">
+                                        <button type="submit" class="p-1.5 rounded-xl border border-slate-200 text-rose-500 hover:text-white hover:bg-rose-600 transition" title="Eliminar Integrante">
+                                            <i class="fa-solid fa-trash"></i>
                                         </button>
                                     </form>
                                 <?php endif; ?>
@@ -161,12 +230,68 @@ require_once __DIR__ . '/../../includes/header.php';
     <?php else: ?>
         <!-- VISTA DE BÓVEDA DE CREDENCIALES DE PORTALES WEB Y SERVICIOS IT -->
         <div class="bg-white/90 backdrop-blur-xl rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <!-- Selector de Perfiles Corporativos de IT -->
+            <div class="p-5 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white space-y-4 relative overflow-hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 relative z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white text-base shadow-lg shadow-cyan-500/30 shrink-0">
+                            <i class="fa-solid fa-id-badge"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-black tracking-wide text-white uppercase">Perfiles de Integrantes IT & Bóveda</h3>
+                            <p class="text-xs text-slate-300 mt-0.5">Filtra accesos por responsable IT o consulta credenciales compartidas del equipo.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 relative z-10">
+                    <button type="button" onclick="seleccionarPerfilBoveda('all')" data-perfil-btn="all"
+                            class="perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-white/10 border-white/20 hover:bg-white/15 text-white">
+                        <div class="flex items-center justify-between">
+                            <span class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-xs text-cyan-300"><i class="fa-solid fa-layer-group"></i></span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white"><?= $total_boveda ?></span>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-white truncate">Todas</p>
+                            <p class="text-[10px] text-slate-300 truncate">Total Bóveda</p>
+                        </div>
+                    </button>
+                    <?php foreach ($usuarios as $it_u):
+                        $pal = explode(' ', $it_u['nombre']);
+                        $ini = strtoupper(substr($pal[0] ?? 'U', 0, 1) . substr($pal[1] ?? '', 0, 1));
+                        $primerNombre = $pal[0] . (isset($pal[1]) ? ' ' . substr($pal[1], 0, 1) . '.' : '');
+                    ?>
+                        <button type="button" onclick="seleccionarPerfilBoveda('<?= (int) $it_u['id'] ?>')" data-perfil-btn="<?= (int) $it_u['id'] ?>"
+                                class="perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-slate-800/80 border-slate-700/80 hover:bg-slate-700/80 text-white">
+                            <div class="flex items-center justify-between">
+                                <span class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-[10px] font-black text-white"><?= htmlspecialchars($ini) ?></span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black <?= (int)$it_u['total_credenciales'] > 0 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' : 'bg-slate-700 text-slate-400' ?>"><?= (int) $it_u['total_credenciales'] ?></span>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white truncate" title="<?= htmlspecialchars($it_u['nombre']) ?>"><?= htmlspecialchars($primerNombre) ?></p>
+                                <p class="text-[10px] text-slate-300 truncate"><?= htmlspecialchars($it_u['rol']) ?></p>
+                            </div>
+                        </button>
+                    <?php endforeach; ?>
+                    <button type="button" onclick="seleccionarPerfilBoveda('shared')" data-perfil-btn="shared"
+                            class="perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-slate-800/80 border-slate-700/80 hover:bg-slate-700/80 text-white">
+                        <div class="flex items-center justify-between">
+                            <span class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-xs text-white"><i class="fa-solid fa-users"></i></span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black <?= $total_compartidas > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-700 text-slate-400' ?>"><?= $total_compartidas ?></span>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-white truncate">Compartidas</p>
+                            <p class="text-[10px] text-amber-300/80 truncate">Todo el Equipo</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
             <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
                         <i class="fa-solid fa-vault text-cyan-600"></i> Bóveda Compartida de Credenciales de IT
                     </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Acceso centralizado a portales web, routers, proveedores y paneles de administración cifrados con AES-256.</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Acceso centralizado a portales web, routers, proveedores y paneles administrativos cifrados con Sodium.</p>
                 </div>
 
                 <div class="relative w-full md:w-72 flex items-center">
@@ -191,9 +316,10 @@ require_once __DIR__ . '/../../includes/header.php';
                         <tr>
                             <th class="py-3.5 px-4 w-12 text-center">#</th>
                             <th class="py-3.5 px-4">Plataforma / Portal</th>
+                            <th class="py-3.5 px-4">Responsable IT</th>
                             <th class="py-3.5 px-4">Enlace de Acceso</th>
                             <th class="py-3.5 px-4">Usuario Admin</th>
-                            <th class="py-3.5 px-4">Contraseña (AES-256)</th>
+                            <th class="py-3.5 px-4">Contraseña</th>
                             <th class="py-3.5 px-4">Notas</th>
                             <th class="py-3.5 px-4 text-center">Acciones</th>
                         </tr>
@@ -201,13 +327,13 @@ require_once __DIR__ . '/../../includes/header.php';
                     <tbody class="divide-y divide-slate-100 text-slate-700">
                         <?php if (empty($cred_web)): ?>
                             <tr>
-                                <td colspan="7" class="text-center py-10 text-slate-400">
+                                <td colspan="8" class="text-center py-10 text-slate-400">
                                     No hay credenciales web o portales registrados en la bóveda de IT.
                                 </td>
                             </tr>
                         <?php else: ?>
                             <?php $cwNum = 1; foreach ($cred_web as $cw): ?>
-                                <tr class="hover:bg-cyan-50/40 transition">
+                                <tr class="hover:bg-cyan-50/40 transition" data-user-it="<?= !empty($cw['usuario_it_id']) ? (int)$cw['usuario_it_id'] : 'shared' ?>">
                                     <td class="py-3.5 px-4 text-center font-mono font-bold text-slate-400"><?= $cwNum++ ?></td>
                                     
                                     <td class="py-3.5 px-4 font-bold text-slate-800">
@@ -215,6 +341,18 @@ require_once __DIR__ . '/../../includes/header.php';
                                             <i class="fa-solid fa-globe text-cyan-600 text-xs"></i>
                                             <?= htmlspecialchars($cw['plataforma']) ?>
                                         </div>
+                                    </td>
+
+                                    <td class="py-3.5 px-4">
+                                        <?php if (!empty($cw['it_nombre'])): ?>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                                <?= htmlspecialchars($cw['it_nombre']) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                Compartida
+                                            </span>
+                                        <?php endif; ?>
                                     </td>
 
                                     <td class="py-3.5 px-4 font-mono text-slate-600">
@@ -250,12 +388,23 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                     <td class="py-3.5 px-4 text-center">
                                         <div class="flex items-center justify-center gap-1">
-                                            <button onclick='abrirModalEditarWeb(<?= json_encode($cw, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="p-1.5 rounded-lg text-cyan-600 hover:bg-cyan-50 transition" title="Editar">
+                                            <button onclick='abrirModalEditarWeb(<?= json_encode($cw, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="p-1.5 rounded-lg text-cyan-600 hover:bg-cyan-50 transition" title="Editar">
                                                 <i class="fa-solid fa-pen-to-square"></i>
                                             </button>
-                                            <a href="guardar.php?action=delete_web&id=<?= $cw['id'] ?>" onclick="return confirm('¿Desea eliminar esta credencial de la bóveda de IT?');" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Eliminar">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </a>
+                                            <form method="POST" action="guardar.php"
+                                                  class="form-confirmar inline"
+                                                  data-titulo="¿Estás seguro?"
+                                                  data-mensaje="¿Desea eliminar esta credencial de la bóveda de IT? Esta acción no se puede deshacer."
+                                                  data-confirm-text="Sí, eliminar"
+                                                  data-confirm-color="#ef4444"
+                                                  data-icon="warning">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="delete_web">
+                                                <input type="hidden" name="id" value="<?= (int) $cw['id'] ?>">
+                                                <button type="submit" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Eliminar">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>
@@ -285,6 +434,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
             
             <form autocomplete="off" action="guardar.php" method="POST" class="space-y-4">
+                <?= csrf_field() ?>
                 <div>
                     <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1">Nombre Completo</label>
                     <input type="text" name="nombre" required placeholder="Ej. Bryan Rivas"
@@ -349,6 +499,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
             
             <form autocomplete="off" action="guardar.php" method="POST" class="space-y-4">
+                <?= csrf_field() ?>
                 <input type="hidden" name="user_id" id="edit_user_id">
 
                 <div>
@@ -412,7 +563,18 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
             
             <form autocomplete="off" action="guardar.php?action=save_web" method="POST" class="space-y-4">
+                <?= csrf_field() ?>
                 <input type="hidden" name="web_id" id="web_edit_id">
+
+                <div>
+                    <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1">Responsable / Perfil IT</label>
+                    <select name="usuario_it_id" id="web_edit_user_it" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs text-slate-800 focus:outline-none focus:border-cyan-500">
+                        <option value="">Compartida (Todo el equipo de IT)</option>
+                        <?php foreach ($usuarios as $it_u): ?>
+                            <option value="<?= (int) $it_u['id'] ?>"><?= htmlspecialchars($it_u['nombre']) ?> (<?= htmlspecialchars($it_u['rol']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
 
                 <div>
                     <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1">Plataforma / Portal Administrado</label>
@@ -468,6 +630,28 @@ require_once __DIR__ . '/../../includes/header.php';
         document.getElementById('modalEditarUsuario').classList.remove('hidden');
     }
 
+    let perfilBovedaActivo = <?= json_encode($filtro_user_it, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+
+    function abrirModalNuevaWeb(userItId = null) {
+        document.getElementById('web_edit_id').value = '';
+        document.getElementById('web_edit_plataforma').value = '';
+        document.getElementById('web_edit_url').value = '';
+        document.getElementById('web_edit_usuario').value = '';
+        document.getElementById('web_edit_password').value = '';
+        document.getElementById('web_edit_notas').value = '';
+        const sel = document.getElementById('web_edit_user_it');
+        if (sel) {
+            if (userItId !== null && userItId !== undefined) {
+                sel.value = String(userItId);
+            } else if (perfilBovedaActivo !== 'all' && perfilBovedaActivo !== 'shared') {
+                sel.value = String(perfilBovedaActivo);
+            } else {
+                sel.value = '';
+            }
+        }
+        document.getElementById('modalNuevaCredWeb').classList.remove('hidden');
+    }
+
     function abrirModalEditarWeb(cw) {
         document.getElementById('web_edit_id').value = cw.id;
         document.getElementById('web_edit_plataforma').value = cw.plataforma;
@@ -475,7 +659,22 @@ require_once __DIR__ . '/../../includes/header.php';
         document.getElementById('web_edit_usuario').value = cw.usuario;
         document.getElementById('web_edit_password').value = '';
         document.getElementById('web_edit_notas').value = cw.notas || '';
+        const sel = document.getElementById('web_edit_user_it');
+        if (sel) sel.value = cw.usuario_it_id || '';
         document.getElementById('modalNuevaCredWeb').classList.remove('hidden');
+    }
+
+    function seleccionarPerfilBoveda(userId) {
+        perfilBovedaActivo = String(userId);
+        document.querySelectorAll('.perfil-card').forEach(btn => {
+            const btnId = btn.getAttribute('data-perfil-btn');
+            if (btnId === perfilBovedaActivo) {
+                btn.className = 'perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-gradient-to-b from-cyan-500/25 to-blue-600/25 border-cyan-400 ring-2 ring-cyan-400/50 shadow-lg text-white';
+            } else {
+                btn.className = 'perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-slate-800/80 border-slate-700/80 hover:bg-slate-700/80 text-white';
+            }
+        });
+        filtrarTablaWeb();
     }
 
     async function revealPasswordWeb(id) {
@@ -513,7 +712,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     inp.value = plain;
                 } else {
                     btn.innerHTML = '<i class="fa-solid fa-eye text-xs"></i>';
-                    alert('No se pudo descifrar o no está autorizado.');
+                    showToast('No se pudo descifrar o no está autorizado.', 'error');
                     return;
                 }
             }
@@ -537,7 +736,7 @@ require_once __DIR__ . '/../../includes/header.php';
             if (pass !== null) {
                 inp.value = pass;
             } else {
-                alert('No se pudo descifrar o no está autorizado.');
+                showToast('No se pudo descifrar o no está autorizado.', 'error');
                 return;
             }
         }
@@ -550,7 +749,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
     function copiarAlPortapapeles(txt) {
         navigator.clipboard.writeText(txt).then(() => {
-            alert('¡Contraseña copiada al portapapeles!');
+            showToast('¡Contraseña copiada al portapapeles!', 'success');
         });
     }
 
@@ -558,13 +757,20 @@ require_once __DIR__ . '/../../includes/header.php';
 
     function filtrarTablaWeb() {
         const input = document.getElementById('buscar_web');
-        if (!input) return;
-        toggleClearBtn('buscar_web', 'btn_clear_web');
-        const filter = input.value.toLowerCase().trim();
+        if (input) toggleClearBtn('buscar_web', 'btn_clear_web');
+        const filter = input ? input.value.toLowerCase().trim() : '';
 
         if (paginadorWeb) {
             paginadorWeb.setFilter(tr => {
-                return !filter || tr.innerText.toLowerCase().includes(filter);
+                const matchText = !filter || tr.innerText.toLowerCase().includes(filter);
+                const rowUser = tr.getAttribute('data-user-it') || 'shared';
+                let matchUser = true;
+                if (perfilBovedaActivo === 'shared') {
+                    matchUser = (rowUser === 'shared');
+                } else if (perfilBovedaActivo !== 'all') {
+                    matchUser = (String(rowUser) === String(perfilBovedaActivo));
+                }
+                return matchText && matchUser;
             });
         }
     }
@@ -578,6 +784,9 @@ require_once __DIR__ . '/../../includes/header.php';
                 pageSize: 15
             });
             window.paginadorWeb = paginadorWeb;
+            if (perfilBovedaActivo && perfilBovedaActivo !== 'all') {
+                seleccionarPerfilBoveda(perfilBovedaActivo);
+            }
         }
     }
 
