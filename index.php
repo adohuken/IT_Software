@@ -536,112 +536,121 @@ require_once __DIR__ . '/includes/header.php';
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($sucursales_sedes as $sede):
+                        <?php
+                        $hayAlgunEnlace = false;
+                        foreach ($sucursales_sedes as $sCheck) {
+                            if ($sCheck['total_enlaces'] > 0) {
+                                $hayAlgunEnlace = true;
+                                break;
+                            }
+                        }
+                        foreach ($sucursales_sedes as $sede):
                             $esActivo = ($sede['estado'] === 'Activo');
                             $badgeEstado = $esActivo
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-slate-100 text-slate-600 border-slate-200';
+                            $urlInventarioSede = BASE_URL . 'modules/equipos/index.php?sucursal_id=' . (int) $sede['id'];
                         ?>
-                        <tr class="bg-white hover:bg-slate-50 transition-colors">
-                            <!-- Empresa / Sucursal -->
+                        <tr class="bg-white hover:bg-slate-50 transition-colors cursor-pointer"
+                            onclick="window.location.href='<?= htmlspecialchars($urlInventarioSede, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>'">
+                            <!-- 1. Empresa / Sucursal -->
                             <td class="py-4 px-6">
                                 <div class="flex items-center gap-3">
                                     <div title="<?= htmlspecialchars($sede['avatar_pais'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
-                                        class="h-9 w-9 rounded-xl border <?= $sede['avatar_bg'] ?> flex items-center justify-center text-xs font-bold tracking-tight shrink-0">
+                                        class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center tracking-tight shrink-0">
                                         <?= htmlspecialchars($sede['avatar_code'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
                                     </div>
                                     <div class="min-w-0">
-                                        <p class="font-semibold text-slate-800 text-sm leading-tight truncate">
+                                        <p class="text-sm font-bold text-slate-800 leading-tight truncate">
                                             <?= htmlspecialchars($sede['sucursal'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
                                         </p>
                                         <p class="text-xs text-slate-500 mt-0.5 truncate">
                                             <?= htmlspecialchars($sede['empresa'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
-                                            <?php if ($sede['ubicacion'] !== ''): ?>
-                                                · <?= htmlspecialchars($sede['ubicacion'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
-                                            <?php endif; ?>
                                         </p>
                                     </div>
                                 </div>
                             </td>
 
-                            <!-- Estado -->
+                            <!-- 2. Estado -->
                             <td class="py-4 px-4 whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1.5 border px-2.5 py-1 rounded-full text-xs font-medium <?= $badgeEstado ?>">
+                                <span class="inline-flex items-center gap-1.5 border px-2.5 py-0.5 rounded-full text-xs font-medium <?= $badgeEstado ?>">
                                     <span class="h-1.5 w-1.5 rounded-full <?= $esActivo ? 'bg-emerald-500' : 'bg-slate-400' ?>"></span>
                                     <?= htmlspecialchars($sede['estado'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
                                 </span>
                             </td>
 
-                            <!-- Equipos (Iconos FontAwesome con tooltip) -->
+                            <!-- 3. Equipos -->
                             <td class="py-4 px-4 whitespace-nowrap">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-sm font-bold text-slate-800 tabular-nums w-6" title="Total de equipos">
-                                        <?= $sede['total_equipos'] ?>
+                                <p class="text-lg font-bold text-slate-800 leading-tight tabular-nums">
+                                    <?= $sede['total_equipos'] ?>
+                                </p>
+                                <div class="flex items-center gap-2.5 text-xs text-slate-400 mt-0.5 tabular-nums">
+                                    <span class="inline-flex items-center gap-1" title="Laptops">
+                                        <i class="fa-solid fa-laptop"></i> <?= $sede['laptops'] ?>
                                     </span>
-                                    <div class="flex items-center gap-2.5 text-xs text-slate-600 tabular-nums">
-                                        <span class="inline-flex items-center gap-1" title="Laptops">
-                                            <i class="fa-solid fa-laptop text-slate-400"></i>
-                                            <?= $sede['laptops'] ?>
-                                        </span>
-                                        <span class="text-slate-200">|</span>
-                                        <span class="inline-flex items-center gap-1" title="Desktops">
-                                            <i class="fa-solid fa-desktop text-slate-400"></i>
-                                            <?= $sede['desktops'] ?>
-                                        </span>
-                                        <span class="text-slate-200">|</span>
-                                        <span class="inline-flex items-center gap-1" title="Impresoras">
-                                            <i class="fa-solid fa-print text-slate-400"></i>
-                                            <?= $sede['impresoras'] ?>
-                                        </span>
-                                    </div>
+                                    <span class="inline-flex items-center gap-1" title="Desktops">
+                                        <i class="fa-solid fa-desktop"></i> <?= $sede['desktops'] ?>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1" title="Impresoras">
+                                        <i class="fa-solid fa-print"></i> <?= $sede['impresoras'] ?>
+                                    </span>
                                 </div>
                             </td>
 
-                            <!-- Personal & M365 -->
+                            <!-- 4. Personal & M365 -->
                             <td class="py-4 px-4 whitespace-nowrap">
-                                <p class="text-sm font-semibold text-slate-800 tabular-nums"><?= $sede['colaboradores'] ?> colaboradores</p>
-                                <p class="text-xs text-slate-500 tabular-nums"><?= $sede['m365_cuentas'] ?> cuentas M365</p>
+                                <p class="text-lg font-bold text-slate-800 leading-tight tabular-nums">
+                                    <?= $sede['colaboradores'] ?>
+                                </p>
+                                <p class="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                    <?= $sede['m365_cuentas'] ?> cuentas M365
+                                </p>
                             </td>
 
-                            <!-- Conectividad -->
+                            <!-- 5. Conectividad -->
                             <td class="py-4 px-4 whitespace-nowrap">
                                 <?php if ($sede['total_enlaces'] > 0): ?>
-                                    <p class="text-xs font-semibold text-slate-800 truncate max-w-[180px]">
-                                        <?= htmlspecialchars($sede['isp_nombre'] ?: 'Enlace WAN', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
-                                    </p>
-                                    <p class="text-[11px] text-slate-500 tabular-nums">
-                                        <?= $sede['total_enlaces'] ?> <?= $sede['total_enlaces'] === 1 ? 'enlace' : 'enlaces' ?>
-                                        <?= $sede['isp_velocidad'] !== '' ? ' · ' . htmlspecialchars($sede['isp_velocidad'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '' ?>
-                                    </p>
-                                <?php else: ?>
-                                    <span class="inline-flex items-center gap-1.5 bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-0.5 rounded-full text-xs font-medium">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                                        Offline
+                                    <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
+                                        <i class="fa-solid fa-globe"></i>
+                                        <span class="truncate max-w-[160px]"><?= htmlspecialchars($sede['isp_nombre'] ?: 'En línea', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></span>
+                                    </div>
+                                    <?php if ($sede['isp_velocidad'] !== '' || $sede['total_enlaces'] > 1): ?>
+                                        <p class="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                                            <?= $sede['total_enlaces'] ?> <?= $sede['total_enlaces'] === 1 ? 'enlace' : 'enlaces' ?>
+                                            <?= $sede['isp_velocidad'] !== '' ? ' · ' . htmlspecialchars($sede['isp_velocidad'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '' ?>
+                                        </p>
+                                    <?php endif; ?>
+                                <?php elseif ($hayAlgunEnlace): ?>
+                                    <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                        <i class="fa-solid fa-globe text-slate-300"></i>
+                                        <span>Sin conexión</span>
                                     </span>
+                                <?php else: ?>
+                                    <span class="text-xs text-slate-300 font-medium" title="Sin enlaces registrados">-</span>
                                 <?php endif; ?>
                             </td>
 
-                            <!-- Bóveda -->
+                            <!-- 6. Bóveda -->
                             <td class="py-4 px-4 text-center whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums">
-                                    <i class="fa-solid fa-key text-[10px]"></i>
+                                <span class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-600 px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums">
+                                    <i class="fa-solid fa-key text-[10px] opacity-75"></i>
                                     <?= $sede['total_llaves'] ?>
                                 </span>
                             </td>
 
-                            <!-- Acciones -->
-                            <td class="py-4 px-6 text-right whitespace-nowrap">
-                                <div class="inline-flex items-center justify-end gap-1">
-                                    <a href="<?= BASE_URL ?>modules/equipos/index.php?sucursal_id=<?= $sede['id'] ?>"
+                            <!-- 7. Acciones -->
+                            <td class="py-4 px-6 text-right whitespace-nowrap" onclick="event.stopPropagation();">
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    <a href="<?= htmlspecialchars($urlInventarioSede, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                         title="Ver inventario de <?= htmlspecialchars($sede['sucursal'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                         aria-label="Ver inventario"
-                                        class="h-8 w-8 rounded-full bg-transparent text-slate-400 hover:bg-blue-50 hover:text-blue-600 inline-flex items-center justify-center transition-colors">
+                                        class="inline-flex items-center justify-center p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors">
                                         <i class="fa-regular fa-eye text-sm"></i>
                                     </a>
                                     <a href="<?= BASE_URL ?>modules/configuracion/sucursales.php"
                                         title="Configurar sede"
                                         aria-label="Configurar sede"
-                                        class="h-8 w-8 rounded-full bg-transparent text-slate-400 hover:bg-blue-50 hover:text-blue-600 inline-flex items-center justify-center transition-colors">
+                                        class="inline-flex items-center justify-center p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors">
                                         <i class="fa-solid fa-gear text-sm"></i>
                                     </a>
                                 </div>

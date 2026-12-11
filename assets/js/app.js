@@ -4,6 +4,10 @@
  */
 
 (function () {
+    // Evitar doble inicialización si el controlador inline de header.php ya se cargó
+    if (window.__itSidebarInit) return;
+    window.__itSidebarInit = true;
+
     const STORAGE_KEY = 'it_sidebar_collapsed';
     const DESKTOP_BP = 768;
 

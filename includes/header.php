@@ -256,12 +256,61 @@ if (isset($_SESSION['user_nombre'])) {
     <!-- Estilos Personalizados -->
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/styles.css?v=<?= @filemtime(__DIR__ . '/../assets/css/styles.css') ?: '2' ?>">
 
-    <!-- Aplicar estado guardado del sidebar antes del primer pintado (evita parpadeo) -->
+    <!-- Aplicar estado guardado del sidebar antes del primer pintado (Mini-Rail de iconos en escritorio) -->
     <style>
-        #main-content-wrapper { transition: padding-left 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+        #main-sidebar {
+            transition: width 260ms cubic-bezier(0.4, 0, 0.2, 1), transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+            will-change: width, transform;
+        }
+        #main-content-wrapper {
+            transition: padding-left 260ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
         @media (min-width: 768px) {
-            html.sidebar-collapsed #main-sidebar { transform: translateX(-100%) !important; }
-            html.sidebar-collapsed #main-content-wrapper { padding-left: 0 !important; }
+            html.sidebar-collapsed #main-sidebar {
+                width: 4.5rem !important;
+                transform: translateX(0) !important;
+            }
+            html.sidebar-collapsed #main-content-wrapper {
+                padding-left: 4.5rem !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-brand-header {
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                justify-content: center !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-label,
+            html.sidebar-collapsed #main-sidebar .sidebar-chevron,
+            html.sidebar-collapsed #main-sidebar .sidebar-collapse-btn {
+                display: none !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-section-header {
+                font-size: 0 !important;
+                line-height: 0 !important;
+                padding: 0 !important;
+                margin: 0.45rem 0.5rem !important;
+                border-top: 1px solid rgba(51, 65, 85, 0.7) !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-section:first-child .sidebar-section-header {
+                display: none !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-item,
+            html.sidebar-collapsed #main-sidebar .sidebar-subitem {
+                justify-content: center !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                gap: 0 !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-item-inner {
+                justify-content: center !important;
+                gap: 0 !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-submenu {
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+            html.sidebar-collapsed #main-sidebar .sidebar-subitem {
+                border-left-width: 0 !important;
+            }
         }
     </style>
     <script>
@@ -271,6 +320,138 @@ if (isset($_SESSION['user_nombre'])) {
                     document.documentElement.classList.add('sidebar-collapsed');
                 }
             } catch (e) {}
+
+            var STORAGE_KEY = 'it_sidebar_collapsed';
+            var DESKTOP_BP = 768;
+            var RAIL_WIDTH = '4.5rem';
+            var FULL_WIDTH = '16rem';
+            var lastDesktopMode = window.innerWidth >= DESKTOP_BP;
+
+            function isDesktop() {
+                return window.innerWidth >= DESKTOP_BP;
+            }
+
+            function getEls() {
+                return {
+                    sidebar: document.getElementById('main-sidebar'),
+                    wrapper: document.getElementById('main-content-wrapper'),
+                    overlay: document.getElementById('sidebar-overlay'),
+                    toggleBtn: document.getElementById('toggleMenuBtn')
+                };
+            }
+
+            function updateA11y(isExpanded) {
+                var btn = document.getElementById('toggleMenuBtn');
+                if (!btn) return;
+                btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+                btn.setAttribute('title', isExpanded ? 'Contraer menú a iconos' : 'Expandir menú lateral');
+            }
+
+            function applyDesktopState(collapsed) {
+                var els = getEls();
+                if (!els.sidebar) return;
+
+                document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+                if (els.overlay) els.overlay.classList.add('hidden');
+
+                els.sidebar.style.transform = 'translateX(0)';
+                els.sidebar.classList.remove('-translate-x-full');
+                els.sidebar.classList.add('md:translate-x-0', 'translate-x-0');
+
+                if (collapsed) {
+                    els.sidebar.style.width = RAIL_WIDTH;
+                    if (els.wrapper) {
+                        els.wrapper.style.paddingLeft = RAIL_WIDTH;
+                    }
+                } else {
+                    els.sidebar.style.width = FULL_WIDTH;
+                    if (els.wrapper) {
+                        els.wrapper.style.paddingLeft = FULL_WIDTH;
+                    }
+                }
+                updateA11y(!collapsed);
+            }
+
+            function openMobileSidebar() {
+                var els = getEls();
+                if (!els.sidebar) return;
+                els.sidebar.style.width = FULL_WIDTH;
+                els.sidebar.style.transform = 'translateX(0)';
+                els.sidebar.classList.remove('-translate-x-full');
+                els.sidebar.classList.add('translate-x-0');
+                if (els.overlay) els.overlay.classList.remove('hidden');
+                updateA11y(true);
+            }
+
+            function closeMobileSidebar() {
+                var els = getEls();
+                if (!els.sidebar) return;
+                els.sidebar.style.width = FULL_WIDTH;
+                els.sidebar.style.transform = 'translateX(-100%)';
+                els.sidebar.classList.add('-translate-x-full');
+                els.sidebar.classList.remove('translate-x-0', 'md:translate-x-0');
+                if (els.overlay) els.overlay.classList.add('hidden');
+                updateA11y(false);
+            }
+
+            function toggleSidebar() {
+                var els = getEls();
+                if (!els.sidebar) return;
+
+                if (isDesktop()) {
+                    var collapsed = document.documentElement.classList.contains('sidebar-collapsed');
+                    var nextCollapsed = !collapsed;
+                    applyDesktopState(nextCollapsed);
+                    try { localStorage.setItem(STORAGE_KEY, nextCollapsed ? '1' : '0'); } catch (e) {}
+                } else {
+                    var isHidden = els.sidebar.classList.contains('-translate-x-full') ||
+                                   els.sidebar.style.transform === 'translateX(-100%)';
+                    if (isHidden) {
+                        openMobileSidebar();
+                    } else {
+                        closeMobileSidebar();
+                    }
+                }
+            }
+
+            function syncSidebarState(forceMobileReset) {
+                var els = getEls();
+                if (!els.sidebar) return;
+
+                if (isDesktop()) {
+                    var collapsed = false;
+                    try { collapsed = localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) {}
+                    applyDesktopState(collapsed);
+                } else {
+                    document.documentElement.classList.remove('sidebar-collapsed');
+                    els.sidebar.style.width = FULL_WIDTH;
+                    if (els.wrapper) {
+                        els.wrapper.style.paddingLeft = '0px';
+                    }
+                    if (forceMobileReset || lastDesktopMode) {
+                        closeMobileSidebar();
+                    }
+                }
+                lastDesktopMode = isDesktop();
+            }
+
+            window.toggleSidebar = toggleSidebar;
+            window.closeMobileSidebar = closeMobileSidebar;
+            window.__itSidebarInit = true;
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !isDesktop()) {
+                    closeMobileSidebar();
+                }
+            });
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () { syncSidebarState(true); });
+            } else {
+                syncSidebarState(true);
+            }
+
+            window.addEventListener('resize', function () { syncSidebarState(false); });
         })();
     </script>
     
@@ -293,33 +474,34 @@ if (isset($_SESSION['user_nombre'])) {
         <div id="sidebar-overlay" onclick="closeMobileSidebar()" aria-hidden="true"
              class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-30 hidden md:hidden transition-opacity duration-300"></div>
 
-        <!-- BARRA LATERAL COLAPSABLE (SIDEBAR SLATE-900) -->
+        <!-- BARRA LATERAL COLAPSABLE (SIDEBAR SLATE-900 / MINI ICON RAIL EN ESCRITORIO) -->
         <aside id="main-sidebar"
-               class="fixed top-0 bottom-0 left-0 z-40 h-full w-64 bg-[#0f172a] text-slate-300 flex flex-col justify-between transition-transform duration-300 ease-in-out -translate-x-full md:translate-x-0 shadow-xl border-r border-[#1e293b] shrink-0">
-            <div>
+               class="fixed top-0 bottom-0 left-0 z-40 h-full w-64 bg-[#0f172a] text-slate-300 flex flex-col justify-between overflow-hidden -translate-x-full md:translate-x-0 shadow-xl border-r border-[#1e293b] shrink-0">
+            <div class="w-full">
                 <!-- LOGO Y TÍTULO DEL SISTEMA -->
-                <div class="h-20 px-6 flex items-center justify-between border-b border-[#1e293b]">
-                    <a href="<?= BASE_URL ?>index.php" class="flex items-center gap-3 group min-w-0">
+                <div class="sidebar-brand-header h-20 px-6 flex items-center justify-between border-b border-[#1e293b]">
+                    <a href="<?= BASE_URL ?>index.php" title="<?= htmlspecialchars($system_name) ?>" class="flex items-center gap-3 group min-w-0">
                         <div class="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center text-white text-lg shadow-sm shadow-blue-500/30 shrink-0 group-hover:bg-blue-500 transition-colors">
                             <i class="fa-solid fa-server"></i>
                         </div>
-                        <div class="overflow-hidden">
+                        <div class="sidebar-label overflow-hidden">
                             <h1 class="font-bold text-sm text-white tracking-tight leading-none truncate"><?= htmlspecialchars($system_name) ?></h1>
                             <p class="text-[10px] text-blue-400 font-semibold tracking-wider mt-1 uppercase">Gestión Interna IT</p>
                         </div>
                     </a>
-                    <button type="button" onclick="closeMobileSidebar()" aria-label="Cerrar menú"
-                            class="md:hidden text-slate-400 hover:text-white hover:bg-slate-800 p-1.5 rounded-lg transition focus:outline-none">
-                        <i class="fa-solid fa-xmark text-lg"></i>
+                    <button type="button" onclick="toggleSidebar()" aria-label="Contraer menú a iconos" title="Contraer menú a iconos"
+                            class="sidebar-collapse-btn text-slate-400 hover:text-white hover:bg-slate-800 p-1.5 rounded-lg transition focus:outline-none">
+                        <i class="fa-solid fa-angles-left text-sm hidden md:inline"></i>
+                        <i class="fa-solid fa-xmark text-lg md:hidden"></i>
                     </button>
                 </div>
 
                 <!-- MENU LATERAL DE NAVEGACIÓN -->
-                <nav class="p-3 space-y-3 overflow-y-auto max-h-[calc(100vh-85px)] custom-scrollbar">
+                <nav class="p-3 space-y-3 overflow-y-auto overflow-x-hidden max-h-[calc(100vh-85px)] custom-scrollbar">
                     <?php foreach ($menu_sections as $sec): ?>
-                        <div class="space-y-1">
+                        <div class="sidebar-section space-y-1">
                             <?php if (!empty($sec['header'])): ?>
-                                <p class="px-3 pt-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-t border-slate-800/60 first:border-0 first:pt-0">
+                                <p class="sidebar-section-header px-3 pt-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-t border-slate-800/60 first:border-0 first:pt-0">
                                     <?= htmlspecialchars($sec['header']) ?>
                                 </p>
                             <?php endif; ?>
@@ -330,31 +512,34 @@ if (isset($_SESSION['user_nombre'])) {
                             ?>
                                 <?php if ($has_subitems): ?>
                                     <div class="space-y-1">
-                                        <button onclick="toggleSubmenu('submenu-<?= $key ?>')" 
-                                                class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition duration-150 <?= $is_active ? 'bg-slate-800/90 text-white font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200' ?>">
-                                            <div class="flex items-center gap-3">
-                                                <i class="<?= $item['icono'] ?> text-sm w-4 text-center <?= $is_active ? 'text-blue-400' : 'text-slate-400' ?>"></i>
-                                                <span class="truncate"><?= htmlspecialchars($item['label']) ?></span>
+                                        <button type="button" onclick="toggleSubmenu('submenu-<?= $key ?>')"
+                                                title="<?= htmlspecialchars($item['label']) ?>"
+                                                class="sidebar-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition duration-150 <?= $is_active ? 'bg-slate-800/90 text-white font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200' ?>">
+                                            <div class="sidebar-item-inner flex items-center gap-3 min-w-0">
+                                                <i class="<?= $item['icono'] ?> text-sm w-4 text-center shrink-0 <?= $is_active ? 'text-blue-400' : 'text-slate-400' ?>"></i>
+                                                <span class="sidebar-label truncate"><?= htmlspecialchars($item['label']) ?></span>
                                             </div>
-                                            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 <?= $is_active ? 'rotate-180 text-blue-400' : '' ?>" id="arrow-submenu-<?= $key ?>"></i>
+                                            <i class="sidebar-chevron fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 <?= $is_active ? 'rotate-180 text-blue-400' : '' ?>" id="arrow-submenu-<?= $key ?>"></i>
                                         </button>
-                                        <div id="submenu-<?= $key ?>" class="pl-4 pr-1 space-y-1 py-1 <?= $is_active ? '' : 'hidden' ?>">
+                                        <div id="submenu-<?= $key ?>" class="sidebar-submenu pl-4 pr-1 space-y-1 py-1 <?= $is_active ? '' : 'hidden' ?>">
                                             <?php foreach ($item['subitems'] as $sub): 
                                                 $sub_active = $sub['active'];
                                             ?>
-                                                <a href="<?= $sub['url'] ?>" 
-                                                   class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition duration-150 <?= $sub_active ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-2 border-blue-500' : 'text-slate-400 hover:bg-slate-800/40 hover:text-slate-200' ?>">
-                                                    <i class="<?= $sub['icono'] ?> text-xs w-4 text-center <?= $sub_active ? 'text-blue-400' : 'text-slate-500' ?>"></i>
-                                                    <span class="truncate"><?= htmlspecialchars($sub['label']) ?></span>
+                                                <a href="<?= $sub['url'] ?>"
+                                                   title="<?= htmlspecialchars($sub['label']) ?>"
+                                                   class="sidebar-subitem flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition duration-150 <?= $sub_active ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-2 border-blue-500' : 'text-slate-400 hover:bg-slate-800/40 hover:text-slate-200' ?>">
+                                                    <i class="<?= $sub['icono'] ?> text-xs w-4 text-center shrink-0 <?= $sub_active ? 'text-blue-400' : 'text-slate-500' ?>"></i>
+                                                    <span class="sidebar-label truncate"><?= htmlspecialchars($sub['label']) ?></span>
                                                 </a>
                                             <?php endforeach; ?>
                                         </div>
                                     </div>
                                 <?php else: ?>
-                                    <a href="<?= $item['url'] ?>" 
-                                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition duration-150 <?= $is_active ? 'bg-blue-600 text-white font-semibold shadow-xs' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 font-medium' ?>">
-                                        <i class="<?= $item['icono'] ?> text-sm w-4 text-center <?= $is_active ? 'text-white' : 'text-slate-400' ?>"></i>
-                                        <span class="truncate"><?= htmlspecialchars($item['label']) ?></span>
+                                    <a href="<?= $item['url'] ?>"
+                                       title="<?= htmlspecialchars($item['label']) ?>"
+                                       class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition duration-150 <?= $is_active ? 'bg-blue-600 text-white font-semibold shadow-xs' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 font-medium' ?>">
+                                        <i class="<?= $item['icono'] ?> text-sm w-4 text-center shrink-0 <?= $is_active ? 'text-white' : 'text-slate-400' ?>"></i>
+                                        <span class="sidebar-label truncate"><?= htmlspecialchars($item['label']) ?></span>
                                     </a>
                                 <?php endif; ?>
                             <?php endforeach; ?>

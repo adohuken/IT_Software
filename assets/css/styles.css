@@ -269,18 +269,23 @@ aside::-webkit-scrollbar-thumb:hover {
 }
 
 /* ========================================================
-   SIDEBAR COLAPSABLE (ESCRITORIO >= 768px + MÓVIL DRAWER)
+   SIDEBAR COLAPSABLE (MINI ICON RAIL >= 768px + MÓVIL DRAWER)
    ======================================================== */
+#main-sidebar {
+  transition: width 260ms cubic-bezier(0.4, 0, 0.2, 1), transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 #main-content-wrapper {
-  transition: padding-left 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: padding-left 260ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @media (min-width: 768px) {
   html.sidebar-collapsed #main-sidebar {
-    transform: translateX(-100%) !important;
+    width: 4.5rem !important;
+    transform: translateX(0) !important;
   }
 
   html.sidebar-collapsed #main-content-wrapper {
-    padding-left: 0 !important;
+    padding-left: 4.5rem !important;
   }
 }
