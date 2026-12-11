@@ -18,6 +18,7 @@ if (!function_exists('load_project_env')) {
             : [
                 dirname(__DIR__) . '/.env',
                 __DIR__ . '/.env',
+                __DIR__ . '/env.ini',
             ];
 
         $path = null;

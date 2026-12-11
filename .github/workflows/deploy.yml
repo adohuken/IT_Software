@@ -27,6 +27,9 @@ jobs:
             **/.git*/**
             **/.github/**
             **/.env
+            config/.env
+            config/env.ini
+            env_infinityfree/**
             config/setup_db.php
             **/node_modules/**
             database/**

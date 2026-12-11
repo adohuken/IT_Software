@@ -8,6 +8,9 @@ Thumbs.db
 
 # Entorno y secretos
 .env
+config/.env
+config/env.ini
+env_infinityfree/
 
 # Archivos temporales, scripts locales y respaldos
 *.bak
