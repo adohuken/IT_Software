@@ -32,19 +32,19 @@ if (!IS_LOCAL) {
 }
 
 // Leer credenciales desde .env / variables de entorno (sin secretos quemados en código)
-$env_db_host = getenv('DB_HOST');
-$env_db_port = getenv('DB_PORT');
-$env_db_user = getenv('DB_USER');
-$env_db_pass = getenv('DB_PASS');
-$env_db_name = getenv('DB_NAME');
-$env_base    = getenv('BASE_URL');
+$env_db_host = env_get('DB_HOST');
+$env_db_port = env_get('DB_PORT');
+$env_db_user = env_get('DB_USER');
+$env_db_pass = env_get('DB_PASS');
+$env_db_name = env_get('DB_NAME');
+$env_base    = env_get('BASE_URL');
 
-if (!defined('DB_HOST'))  define('DB_HOST',  ($env_db_host !== false && $env_db_host !== '') ? $env_db_host : ($is_local ? 'localhost' : ''));
-if (!defined('DB_PORT'))  define('DB_PORT',  ($env_db_port !== false && $env_db_port !== '') ? $env_db_port : '3306');
-if (!defined('DB_USER'))  define('DB_USER',  ($env_db_user !== false) ? $env_db_user : ($is_local ? 'root' : ''));
-if (!defined('DB_PASS'))  define('DB_PASS',  ($env_db_pass !== false) ? $env_db_pass : '');
-if (!defined('DB_NAME'))  define('DB_NAME',  ($env_db_name !== false && $env_db_name !== '') ? $env_db_name : ($is_local ? 'gestion_it' : ''));
-if (!defined('BASE_URL')) define('BASE_URL', ($env_base !== false && $env_base !== '') ? $env_base : ($is_local ? '/it_software/' : '/'));
+if (!defined('DB_HOST'))  define('DB_HOST',  ($env_db_host !== null && $env_db_host !== '') ? $env_db_host : ($is_local ? 'localhost' : ''));
+if (!defined('DB_PORT'))  define('DB_PORT',  ($env_db_port !== null && $env_db_port !== '') ? $env_db_port : '3306');
+if (!defined('DB_USER'))  define('DB_USER',  ($env_db_user !== null) ? $env_db_user : ($is_local ? 'root' : ''));
+if (!defined('DB_PASS'))  define('DB_PASS',  ($env_db_pass !== null) ? $env_db_pass : '');
+if (!defined('DB_NAME'))  define('DB_NAME',  ($env_db_name !== null && $env_db_name !== '') ? $env_db_name : ($is_local ? 'gestion_it' : ''));
+if (!defined('BASE_URL')) define('BASE_URL', ($env_base !== null && $env_base !== '') ? $env_base : ($is_local ? '/it_software/' : '/'));
 
 class Database {
     private static ?PDO $conexion = null;

@@ -1,6 +1,7 @@
 <?php
 /**
- * Cargador ligero de variables de entorno desde el archivo .env en la raíz del proyecto.
+ * Cargador ligero de variables de entorno desde .env (compatible con XAMPP e InfinityFree).
+ * Busca /.env en la raíz del proyecto y como respaldo config/.env.
  */
 
 if (!function_exists('load_project_env')) {
@@ -12,18 +13,35 @@ if (!function_exists('load_project_env')) {
         }
         $loaded = true;
 
-        $path = $envPath ?? (dirname(__DIR__) . '/.env');
-        if (!is_readable($path)) {
+        $candidates = $envPath !== null
+            ? [$envPath]
+            : [
+                dirname(__DIR__) . '/.env',
+                __DIR__ . '/.env',
+            ];
+
+        $path = null;
+        foreach ($candidates as $candidate) {
+            if (is_readable($candidate)) {
+                $path = $candidate;
+                break;
+            }
+        }
+
+        if ($path === null) {
             return;
         }
 
-        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         if (!is_array($lines)) {
             return;
         }
 
+        $canPutenv = function_exists('putenv');
+
         foreach ($lines as $line) {
-            $trimmed = trim($line);
+            // Eliminar BOM UTF-8 si el archivo fue guardado desde Windows/Notepad
+            $trimmed = trim(preg_replace('/^\xEF\xBB\xBF/', '', $line));
             if ($trimmed === '' || str_starts_with($trimmed, '#') || strpos($trimmed, '=') === false) {
                 continue;
             }
@@ -40,12 +58,35 @@ if (!function_exists('load_project_env')) {
                 $val = substr($val, 1, -1);
             }
 
-            if ($key !== '' && getenv($key) === false) {
-                putenv("{$key}={$val}");
-                $_ENV[$key] = $val;
-                $_SERVER[$key] = $val;
+            if ($key !== '') {
+                if (!array_key_exists($key, $_ENV)) {
+                    $_ENV[$key] = $val;
+                }
+                if (!array_key_exists($key, $_SERVER)) {
+                    $_SERVER[$key] = $val;
+                }
+                if ($canPutenv && getenv($key) === false) {
+                    @putenv("{$key}={$val}");
+                }
             }
         }
+    }
+}
+
+if (!function_exists('env_get')) {
+    function env_get(string $key, ?string $default = null): ?string
+    {
+        if (array_key_exists($key, $_ENV) && $_ENV[$key] !== null) {
+            return (string) $_ENV[$key];
+        }
+        if (array_key_exists($key, $_SERVER) && $_SERVER[$key] !== null) {
+            return (string) $_SERVER[$key];
+        }
+        $val = getenv($key);
+        if ($val !== false) {
+            return (string) $val;
+        }
+        return $default;
     }
 }
 

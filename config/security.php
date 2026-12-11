@@ -12,7 +12,7 @@ class Security {
      * Obtiene la clave binaria de 32 bytes para Sodium / AES desde APP_ENCRYPTION_KEY (.env)
      */
     private static function getKey(): string {
-        $hex = trim((string) (getenv('APP_ENCRYPTION_KEY') ?: ''));
+        $hex = trim((string) (env_get('APP_ENCRYPTION_KEY') ?? ''));
         if (strlen($hex) < 64 || !ctype_xdigit(substr($hex, 0, 64))) {
             throw new RuntimeException('APP_ENCRYPTION_KEY no configurada o inválida en .env.');
         }
