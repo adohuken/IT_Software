@@ -21,54 +21,54 @@ if (!function_exists('load_project_env')) {
                 __DIR__ . '/env.ini',
             ];
 
-        $path = null;
-        foreach ($candidates as $candidate) {
-            if (is_readable($candidate)) {
-                $path = $candidate;
-                break;
-            }
-        }
-
-        if ($path === null) {
-            return;
-        }
-
-        $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!is_array($lines)) {
-            return;
-        }
-
         $canPutenv = function_exists('putenv');
 
-        foreach ($lines as $line) {
-            // Eliminar BOM UTF-8 si el archivo fue guardado desde Windows/Notepad
-            $trimmed = trim(preg_replace('/^\xEF\xBB\xBF/', '', $line));
-            if ($trimmed === '' || str_starts_with($trimmed, '#') || strpos($trimmed, '=') === false) {
+        foreach ($candidates as $candidate) {
+            if (!is_readable($candidate) || (int) @filesize($candidate) === 0) {
                 continue;
             }
-            [$key, $val] = explode('=', $trimmed, 2);
-            $key = trim($key);
-            $val = trim($val);
 
-            // Quitar comillas envolventes simples o dobles
-            if (
-                strlen($val) >= 2 &&
-                (($val[0] === '"' && $val[strlen($val) - 1] === '"') ||
-                 ($val[0] === "'" && $val[strlen($val) - 1] === "'"))
-            ) {
-                $val = substr($val, 1, -1);
+            $lines = @file($candidate, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (!is_array($lines)) {
+                continue;
             }
 
-            if ($key !== '') {
-                if (!array_key_exists($key, $_ENV)) {
-                    $_ENV[$key] = $val;
+            $loadedKeys = 0;
+            foreach ($lines as $line) {
+                // Eliminar BOM UTF-8 si el archivo fue guardado desde Windows/Notepad
+                $trimmed = trim(preg_replace('/^\xEF\xBB\xBF/', '', $line));
+                if ($trimmed === '' || str_starts_with($trimmed, '#') || strpos($trimmed, '=') === false) {
+                    continue;
                 }
-                if (!array_key_exists($key, $_SERVER)) {
-                    $_SERVER[$key] = $val;
+                [$key, $val] = explode('=', $trimmed, 2);
+                $key = trim($key);
+                $val = trim($val);
+
+                // Quitar comillas envolventes simples o dobles
+                if (
+                    strlen($val) >= 2 &&
+                    (($val[0] === '"' && $val[strlen($val) - 1] === '"') ||
+                     ($val[0] === "'" && $val[strlen($val) - 1] === "'"))
+                ) {
+                    $val = substr($val, 1, -1);
                 }
-                if ($canPutenv && getenv($key) === false) {
-                    @putenv("{$key}={$val}");
+
+                if ($key !== '') {
+                    if (!array_key_exists($key, $_ENV)) {
+                        $_ENV[$key] = $val;
+                    }
+                    if (!array_key_exists($key, $_SERVER)) {
+                        $_SERVER[$key] = $val;
+                    }
+                    if ($canPutenv && getenv($key) === false) {
+                        @putenv("{$key}={$val}");
+                    }
+                    $loadedKeys++;
                 }
+            }
+
+            if ($loadedKeys > 0) {
+                break;
             }
         }
     }
