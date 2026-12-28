@@ -169,7 +169,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <select id="filtroSedeImp" onchange="filtrarImpresoras()" class="px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="">-- Todas las Sedes --</option>
                     <?php foreach ($sucursales as $s): ?>
-                        <option value="<?= htmlspecialchars($s['nombre']) ?>"><?= htmlspecialchars($s['empresa_nombre'] . ' - ' . $s['nombre']) ?></option>
+                        <option value="<?= (int) $s['id'] ?>"><?= htmlspecialchars($s['empresa_nombre'] . ' - ' . $s['nombre']) ?></option>
                     <?php endforeach; ?>
                 </select>
 
@@ -266,6 +266,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         ?>
                         <tr class="fila-impresora hover:bg-slate-50/80 transition"
                             data-search="<?= htmlspecialchars($search_data) ?>"
+                            data-sucursal-id="<?= (int) ($imp['sucursal_id'] ?? 0) ?>"
                             data-empresa="<?= htmlspecialchars($imp['empresa_nombre'] ?? '') ?>"
                             data-sede="<?= htmlspecialchars($imp['sucursal_nombre'] ?? '') ?>"
                             data-conexion="<?= htmlspecialchars($imp['tipo_conexion'] ?? '') ?>"
@@ -732,12 +733,12 @@ function filtrarImpresoras() {
     filas.forEach(fila => {
         const search = fila.getAttribute('data-search') || '';
         const fEmpresa = (fila.getAttribute('data-empresa') || '').toUpperCase();
-        const fSede = (fila.getAttribute('data-sede') || '').toLowerCase();
+        const fSucId = fila.getAttribute('data-sucursal-id') || '';
         const fConexion = (fila.getAttribute('data-conexion') || '').toLowerCase();
         const fEstado = (fila.getAttribute('data-estado') || '').toLowerCase();
 
         const matchQ = !q || search.includes(q);
-        const matchSede = !sede || fSede.includes(sede);
+        const matchSede = !sede || fSucId === sede;
         const matchConexion = !conexion || fConexion === conexion;
         const matchEstado = !estado || fEstado === estado;
         let matchEmpresa = true;

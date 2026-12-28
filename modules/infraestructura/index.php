@@ -329,7 +329,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
                 <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg shadow-2xs">
-                    <i class="fa-solid fa-router"></i>
+                    <i class="fa-solid fa-ethernet"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Hardware</span>
             </div>
@@ -433,12 +433,13 @@ require_once __DIR__ . '/../../includes/header.php';
                         <option value="Firewall / Router">Firewall / Router</option>
                         <option value="UPS / PDU">UPS / PDU</option>
                         <option value="Cámara / NVR IP">Cámara / NVR IP</option>
+                        <option value="Otro Dispositivo IP">Otro Dispositivo IP</option>
                     </select>
 
                     <select id="filtroSucursalInfra" onchange="filtrarInfra()" class="px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none">
                         <option value="">-- Todas las Sucursales --</option>
                         <?php foreach ($sucursales as $suc): ?>
-                            <option value="<?= htmlspecialchars($suc['nombre']) ?>"><?= htmlspecialchars($suc['empresa_nombre'] . ' - ' . $suc['nombre']) ?></option>
+                            <option value="<?= (int) $suc['id'] ?>"><?= htmlspecialchars($suc['empresa_nombre'] . ' - ' . $suc['nombre']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -489,6 +490,7 @@ require_once __DIR__ . '/../../includes/header.php';
                             ?>
                                 <tr class="hover:bg-slate-50/80 transition fila-infra" 
                                     data-tipo="<?= htmlspecialchars($d['tipo']) ?>" 
+                                    data-sucursal-id="<?= (int) ($d['sucursal_id'] ?? 0) ?>"
                                     data-sucursal="<?= htmlspecialchars($d['sucursal_nombre'] ?? '') ?>"
                                     data-empresa="<?= htmlspecialchars($d['empresa_nombre'] ?? '') ?>">
                                     <!-- Dispositivo -->
@@ -894,7 +896,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <select id="filtroSedeWifi" onchange="filtrarWifi()" class="px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
                         <option value="">-- Todas las Sedes --</option>
                         <?php foreach ($sucursales as $s): ?>
-                            <option value="<?= htmlspecialchars($s['nombre']) ?>"><?= htmlspecialchars($s['empresa_nombre'] . ' - ' . $s['nombre']) ?></option>
+                            <option value="<?= (int) $s['id'] ?>"><?= htmlspecialchars($s['empresa_nombre'] . ' - ' . $s['nombre']) ?></option>
                         <?php endforeach; ?>
                     </select>
 
@@ -1040,6 +1042,7 @@ require_once __DIR__ . '/../../includes/header.php';
                             ?>
                             <tr class="fila-wifi hover:bg-slate-50/80 transition"
                                 data-search="<?= htmlspecialchars($search_data) ?>"
+                                data-sucursal-id="<?= (int) ($rw['sucursal_id'] ?? 0) ?>"
                                 data-empresa="<?= htmlspecialchars($rw['empresa_nombre'] ?? '') ?>"
                                 data-sede="<?= htmlspecialchars($rw['sucursal_nombre'] ?? '') ?>"
                                 data-tipo="<?= htmlspecialchars($rw['tipo_red'] ?? '') ?>">
@@ -1646,11 +1649,11 @@ function filtrarInfra() {
         paginadorInfra.setFilter(f => {
             const text = f.innerText.toLowerCase();
             const fTipo = f.getAttribute('data-tipo');
-            const fSuc = f.getAttribute('data-sucursal');
+            const fSucId = f.getAttribute('data-sucursal-id');
 
             const matchQ = !q || text.includes(q);
             const matchTipo = !tipo || fTipo === tipo;
-            const matchSuc = !sucursal || (fSuc && fSuc.includes(sucursal));
+            const matchSuc = !sucursal || fSucId === sucursal;
 
             return matchQ && matchTipo && matchSuc;
         });
@@ -2120,11 +2123,11 @@ function filtrarWifi() {
     filas.forEach(fila => {
         const search = fila.getAttribute('data-search') || '';
         const fEmpresa = (fila.getAttribute('data-empresa') || '').toUpperCase();
-        const fSede = (fila.getAttribute('data-sede') || '').toLowerCase();
+        const fSucId = fila.getAttribute('data-sucursal-id') || '';
         const fTipo = (fila.getAttribute('data-tipo') || '').toLowerCase();
 
         const matchQ = !q || search.includes(q);
-        const matchSede = !sede || fSede.includes(sede);
+        const matchSede = !sede || fSucId === sede;
         const matchTipo = !tipo || fTipo === tipo;
         let matchEmpresa = true;
         if (filtroWifiEmpresaActivo !== 'all') {
