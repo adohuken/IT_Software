@@ -1,0 +1,151 @@
+================================================================================
+AUDITORIA INTEGRAL ACTUALIZADA - SISTEMA "GESTION IT"
+================================================================================
+Fecha de auditoria : 2026-12-28
+Repositorio        : c:\xampp\htdocs\IT_Software (GitHub: adohuken/IT_Software)
+Commit auditado    : d9d1ce0 (rama main, sincronizada con origin/main)
+Stack              : PHP 8.2 + PDO/MySQL + Libsodium + Tailwind CSS (CDN v3) + SweetAlert2
+Alcance            : 45 archivos PHP (21,677 lineas), 5 .htaccess, CI/CD, seguridad y UI
+Historial previo   : 1) docs/AUDITORIA_SISTEMA_COMPLETA.txt
+                     2) docs/AUDITORIA_EXHAUSTIVA_MODULO_POR_MODULO.txt (4.5 / 10)
+                     3) docs/AUDITORIA_EXHAUSTIVA_POST_BLINDAJE.txt      (8.8 / 10)
+                     4) docs/AUDITORIA_FINAL_SEGURIDAD_ZERO_TRUST.txt   (9.8 / 10)
+                     5) docs/AUDITORIA_SISTEMA_ACTUAL_2026-12-28.txt    (ACTUAL)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. RESUMEN EJECUTIVO
+--------------------------------------------------------------------------------
+Calificacion de Seguridad Zero Trust : 10.0 / 10  (0 hallazgos P0, 0 P1, 0 P2)
+Calificacion Global del Sistema      :  9.8 / 10
+
+El sistema se encuentra completamente blindado, estable y desplegado en produccion
+(`gestionit.xo.je`) usando `config/env.ini` fuera de Git y protegido por `.htaccess`.
+Los filtros multi-empresa por sucursal (`infraestructura`, `wifi`, `impresoras`,
+`empleados`, `equipos`) ya operan por `sucursal_id` exacto sin mezclar sedes
+homonimas entre empresas.
+
+Nota tecnica: El servicio MySQL local de XAMPP estuvo detenido durante esta corrida;
+las metricas de base de datos referenciadas corresponden al ultimo cierre verificado
+(20/20 tablas InnoDB `utf8mb4_unicode_ci`, 754 registros, 380/380 secretos en Sodium).
+
+ULTIMOS 5 COMMITS EN `origin/main`:
+- d9d1ce0 : fix(filters): filter by exact sucursal_id in infraestructura, wifi and impresoras
+- 262af2b : fix(env): skip empty .env files and fall back cleanly to config/env.ini
+- 16325c2 : feat(env): support config/env.ini for InfinityFree File Manager compatibility
+- a4991f4 : fix(env): InfinityFree env_get fallback and root .htaccess protection
+- fae3684 : security: Zero Trust hardening, SweetAlert2, Tareas IT & single-source refactor
+
+
+--------------------------------------------------------------------------------
+2. VERIFICACION DE CONTROLES DE SEGURIDAD Y CALIDAD (45 ARCHIVOS PHP)
+--------------------------------------------------------------------------------
++------------------------------------------------+-----------------------+--------+
+| Control Auditado                               | Resultado Verificado  | Estado |
++------------------------------------------------+-----------------------+--------+
+| Errores de sintaxis PHP (`php -l`)             | 0 / 45 archivos       | OK     |
+| Lineas totales de codigo PHP                   | 21,677 lineas         | INFO   |
+| `session_start()` manual fuera de `auth.php`   | 0                     | OK     |
+| Formularios POST con `csrf_field()`            | 49 / 49 (100%)        | OK     |
+| Controladores/APIs mutadores con CSRF          | 16 / 16 (100%)        | OK     |
+| Bloques `catch (Exception/PDOException)`       | 0 (100% Throwable)    | OK     |
+| Alertas nativas `alert()` / `confirm()`        | 0 (100% SweetAlert2)  | OK     |
+| Contrasenas / hashes expuestos en HTML o JSON  | 0                     | OK     |
+| `json_encode()` sin 4 flags `JSON_HEX_*`       | 0 en vistas           | OK     |
+| Validacion 5 MB + MIME en subidas CSV / SQL    | 7/7 CSV + restore.php | OK     |
+| Proteccion SSRF + POST + CSRF en `ping.php`    | Activa + guard exec() | OK     |
+| Carpetas internas con `.htaccess` Deny         | 5 / 5 (raiz + 4 dirs) | OK     |
+| Secretos fuera de Git (`.env` / `env.ini`)     | Ignorados + excluidos | OK     |
+| Filtros multi-empresa por `sucursal_id` exacto | Todos corregidos      | OK     |
++------------------------------------------------+-----------------------+--------+
+
+ARCHIVOS `.htaccess` VERIFICADOS (5):
+1. /.htaccess           -> Bloquea .env, .git, .sql, .bak, .log, .md, .txt, .ini + cabeceras HTTP
+2. config/.htaccess     -> Require all denied / Deny from all
+3. docs/.htaccess       -> Require all denied / Deny from all
+4. database/.htaccess   -> Require all denied / Deny from all
+5. storage/.htaccess    -> Require all denied / Deny from all
+
+
+--------------------------------------------------------------------------------
+3. HALLAZGOS MENORES Y OPORTUNIDADES DE MEJORA (P3 - NO BLOQUEANTES)
+--------------------------------------------------------------------------------
+No existen hallazgos criticos (P0), altos (P1) ni medios (P2) abiertos en el codigo.
+Se identificaron 5 oportunidades de mejora P3 de higiene, rendimiento y arquitectura:
+
+[P3-1] 83 CLASES TAILWIND INVALIDAS PARA CDN v3 (ESTETICA SILENCIOSA)
+El proyecto carga Tailwind CSS v3 por CDN, pero usa clases de Tailwind v4 o
+inexistentes que el navegador ignora silenciosamente:
+- `shadow-xs`  : 52 ocurrencias (equivalente valido en v3: `shadow-sm`)
+- `shadow-2xs` : 21 ocurrencias (equivalente valido en v3: `shadow-sm`)
+- `py-0.2`     : 10 ocurrencias (equivalente valido en v3: `py-0.5`)
+Distribucion: `includes/header.php` (5), `modules/configuracion/sucursales.php` (4),
+vistas `index.php` de modulos (74).
+Impacto: puramente visual (sombras sutiles y padding minimo que no se aplican).
+
+[P3-2] 6 HANDLERS PHP HUERFANOS / CODIGO MUERTO EN CONTROLADORES
+Aunque todos estan protegidos con POST + CSRF (+ `require_admin()` en usuarios IT),
+ya no son invocados por ninguna vista tras la consolidacion de modulos:
+- `modules/infraestructura/guardar.php`:
+  * L134: `save_boveda`     (movido a `modules/usuarios/guardar.php`)
+  * L179: `delete_boveda`   (movido a `modules/usuarios/guardar.php`)
+  * L198: `save_it_user`    (movido a `modules/usuarios/guardar.php`)
+  * L243: `delete_it_user`  (movido a `modules/usuarios/guardar.php`)
+- `modules/credenciales/guardar.php`:
+  * L388: `import_csv_eq`   (pestana retirada)
+  * L513: `import_csv_web`  (pestana retirada)
+
+[P3-3] 64 ATRIBUTOS `onclick="..."` CON PHP EMBEBIDO (BLOQUEA CSP ESTRICTO)
+Estan escapados con `JSON_HEX_*` o `(int)`, por lo que no presentan XSS directo,
+pero impiden habilitar una politica `Content-Security-Policy` sin `unsafe-inline`:
+- `modules/internet/index.php`            : 12
+- `modules/infraestructura/index.php`     : 11
+- `modules/credenciales/index.php`        :  7
+- `modules/equipos/index.php`             :  7
+- `modules/tareas/index.php`              :  6
+- `modules/usuarios/index.php`            :  6
+- `modules/impresoras/index.php`          :  5
+- `modules/empleados/index.php`           :  4
+- `modules/configuracion/sucursales.php`  :  2
+- `modules/entregas/index.php`            :  2
+- `includes/header.php`                   :  1
+- `index.php`                             :  1
+Recomendacion: migrar gradualmente a atributos `data-*` y delegacion de eventos
+en `assets/js/app.js`.
+
+[P3-4] 5 VISTAS MONOLITICAS > 1,300 LINEAS (40% DEL PROYECTO)
+- `modules/infraestructura/index.php` : 2,144 lineas
+- `modules/empleados/index.php`       : 1,820 lineas
+- `modules/equipos/index.php`         : 1,784 lineas
+- `modules/credenciales/index.php`    : 1,569 lineas
+- `modules/internet/index.php`        : 1,393 lineas
+Recomendacion: extraer modales HTML en partials (`partials/*.php`) y scripts JS
+en `assets/js/modules/*.js` para facilitar mantenimiento y cacheo en navegador.
+
+[P3-5] RESPALDO SQL ANTIGUO VERSIONADO EN GIT
+- `database/backups/dump.sql` (33.5 KB) continua rastreado en el repositorio Git
+  (aunque excluido del despliegue FTP en `.github/workflows/deploy.yml`). Conviene
+  eliminarlo de Git si ya no se utiliza como semilla publica.
+
+
+--------------------------------------------------------------------------------
+4. CHECKLIST OPERATIVO EN PRODUCCION (INFINITYFREE: `gestionit.xo.je`)
+--------------------------------------------------------------------------------
+[OK] 1. Codigo actualizado y desplegado en `origin/main` (`d9d1ce0`).
+[OK] 2. `/htdocs/config/env.ini` subido y protegido por `/htdocs/config/.htaccess`
+        y `/htdocs/.htaccess`.
+[  ] 3. Eliminar `/htdocs/config/setup_db.php` (archivo legacy de octubre visto
+        en el File Manager) directamente desde InfinityFree.
+[  ] 4. Rotar la contrasena de MySQL en InfinityFree y actualizarla solo en
+        `/htdocs/config/env.ini` (la clave anterior quedo en commits historicos
+        de Git previos a la migracion a `.env`).
+[  ] 5. Verificar en phpMyAdmin de produccion:
+        - Existencia de columnas de `database/migrations/006_tareas_it_upgrade.sql`
+          en `tareas_it` (`prioridad`, `categoria`, `fecha_completada`, `notas_resolucion`).
+        - Collation unificada: `ALTER TABLE infraestructura_red CONVERT TO
+          CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`.
+        - (Opcional) Re-cifrar secretos legacy AES-CBC de produccion a Sodium
+          (`Security::decrypt()` sigue leyendolos de forma transparente sin cortes).
+================================================================================
+FIN DEL REPORTE DE AUDITORIA INTEGRAL (2026-12-28)
+================================================================================

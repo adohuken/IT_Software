@@ -19,19 +19,61 @@
         }
     }
 
-    // Global: Reset all forms and selects on page load to prevent browser caching old values
-    window.addEventListener('pageshow', function(event) {
+    // Global: Limpiar filtros y buscadores cacheados por el navegador al cargar o volver a un módulo
+    function resetStandaloneSearchFilters() {
         document.querySelectorAll('form[autocomplete="off"]').forEach(function(f) { f.reset(); });
-        document.querySelectorAll('select[autocomplete="off"]').forEach(function(s) {
-            var defaultOpt = s.querySelector('option[selected]');
-            if (defaultOpt) {
-                s.value = defaultOpt.value;
-            } else {
-                s.selectedIndex = 0;
+
+        // Resetear buscadores de texto fuera de <form> a su valor inicial del HTML (respetando ?search=...)
+        document.querySelectorAll('input[type="text"], input[type="search"]').forEach(function(inp) {
+            if (inp.closest('form')) return;
+            inp.setAttribute('autocomplete', 'off');
+            var initialVal = inp.defaultValue || '';
+            if (inp.value !== initialVal) {
+                inp.value = initialVal;
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+            } else if (initialVal !== '') {
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
             }
         });
+
+        // Resetear selects de filtro fuera de <form> (y los que tengan autocomplete="off")
+        document.querySelectorAll('select').forEach(function(s) {
+            if (s.closest('form') && s.getAttribute('autocomplete') !== 'off') return;
+            s.setAttribute('autocomplete', 'off');
+            var defaultOpt = s.querySelector('option[selected]');
+            var expectedVal = defaultOpt ? defaultOpt.value : (s.options.length > 0 ? s.options[0].value : '');
+            if (s.value !== expectedVal) {
+                if (defaultOpt) {
+                    s.value = defaultOpt.value;
+                } else {
+                    s.selectedIndex = 0;
+                }
+                s.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    }
+
+    window.addEventListener('pageshow', function(event) {
         if (event.persisted) {
             window.location.reload();
+            return;
+        }
+        resetStandaloneSearchFilters();
+        // Respaldo inmediato para restauración tardía de formularios en Chrome/Edge
+        setTimeout(resetStandaloneSearchFilters, 0);
+    });
+
+    // Global: Permitir ejecutar el filtro al presionar Enter en cualquier buscador de tabla
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        const target = e.target;
+        if (!target || target.tagName !== 'INPUT') return;
+        const type = (target.getAttribute('type') || 'text').toLowerCase();
+        if (type !== 'text' && type !== 'search') return;
+        if (target.closest('form')) return;
+        if (target.hasAttribute('oninput')) {
+            e.preventDefault();
+            target.dispatchEvent(new Event('input', { bubbles: true }));
         }
     });
 
