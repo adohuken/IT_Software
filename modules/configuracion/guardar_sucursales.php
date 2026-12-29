@@ -53,7 +53,14 @@ if ($isAjax) {
 $db = Database::getConexion();
 $action = trim((string) ($_POST['action'] ?? ($_GET['action'] ?? '')));
 
+function sanitize_local_redirect(?string $raw, string $default = 'sucursales.php'): string {
+    $allowed = ['sucursales.php', 'index.php', '../equipos/index.php'];
+    $val = trim((string) $raw);
+    return in_array($val, $allowed, true) ? $val : $default;
+}
+
 function responder($success, $mensaje, $data = [], $isAjax = false, $redirect = 'sucursales.php') {
+    $redirect = sanitize_local_redirect($redirect, 'sucursales.php');
     if ($isAjax) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(array_merge([
@@ -81,7 +88,7 @@ try {
             $empresa_id = (int)($_POST['empresa_id'] ?? 0);
             $nombre = trim($_POST['nombre'] ?? '');
             $ubicacion = trim($_POST['ubicacion'] ?? '');
-            $redirect = !empty($_POST['redirect']) ? trim($_POST['redirect']) : 'sucursales.php';
+            $redirect = sanitize_local_redirect($_POST['redirect'] ?? null, 'sucursales.php');
 
             if ($empresa_id <= 0) {
                 responder(false, 'Debe seleccionar una empresa válida.', [], $isAjax, $redirect);
@@ -143,7 +150,7 @@ try {
         // 3. CREAR EMPRESA
         if ($action === 'crear_empresa') {
             $nombre = trim($_POST['nombre'] ?? '');
-            $redirect = !empty($_POST['redirect']) ? trim($_POST['redirect']) : 'sucursales.php';
+            $redirect = sanitize_local_redirect($_POST['redirect'] ?? null, 'sucursales.php');
 
             if (empty($nombre)) {
                 responder(false, 'El nombre de la empresa es obligatorio.', [], $isAjax, $redirect);
