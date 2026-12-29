@@ -80,30 +80,91 @@ function csrf_require(): void {
     }
 }
 
+if (!defined('SESSION_IDLE_TIMEOUT')) {
+    define('SESSION_IDLE_TIMEOUT', 1800); // 30 minutos de inactividad
+}
+if (!defined('SESSION_REVALIDATE_INTERVAL')) {
+    define('SESSION_REVALIDATE_INTERVAL', 60); // Revalidar estado/rol en BD cada 60s
+}
+
+$GLOBALS['__it_auth_reason'] = '';
+
 /**
- * Verifica si existe una sesión activa de usuario
+ * Verifica si existe una sesión activa válida:
+ * - Valida expiración por inactividad (30 min)
+ * - Revalida periódicamente en BD que el usuario siga Activo y sincroniza su rol
  */
-function is_logged_in(): bool {
-    return !empty($_SESSION['user_id']);
+function is_logged_in(bool $forceDbCheck = false): bool {
+    if (empty($_SESSION['user_id'])) {
+        return false;
+    }
+
+    $now = time();
+    $lastAccess = (int) ($_SESSION['ultimo_acceso'] ?? $now);
+    if (($now - $lastAccess) > SESSION_IDLE_TIMEOUT) {
+        $GLOBALS['__it_auth_reason'] = 'timeout';
+        logout_user();
+        return false;
+    }
+
+    $lastVerified = (int) ($_SESSION['auth_verified_at'] ?? 0);
+    if ($forceDbCheck || ($now - $lastVerified) >= SESSION_REVALIDATE_INTERVAL) {
+        try {
+            if (!class_exists('Database')) {
+                $connFile = __DIR__ . '/conexion.php';
+                if (is_readable($connFile)) {
+                    require_once $connFile;
+                }
+            }
+            if (class_exists('Database')) {
+                $db = Database::getConexion();
+                $stmt = $db->prepare("SELECT nombre, rol, estado FROM equipo_it WHERE id = :id LIMIT 1");
+                $stmt->execute([':id' => (int) $_SESSION['user_id']]);
+                $live = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$live || ($live['estado'] ?? '') !== 'Activo') {
+                    $GLOBALS['__it_auth_reason'] = 'revoked';
+                    logout_user();
+                    return false;
+                }
+                $_SESSION['user_nombre'] = $live['nombre'];
+                $_SESSION['user_rol'] = $live['rol'];
+                $_SESSION['auth_verified_at'] = $now;
+            }
+        } catch (Throwable $e) {
+            error_log('Error revalidando sesión en equipo_it: ' . $e->getMessage());
+            if ($forceDbCheck) {
+                return false;
+            }
+        }
+    }
+
+    $_SESSION['ultimo_acceso'] = $now;
+    return true;
 }
 
 /**
  * Exige que el usuario haya iniciado sesión; si no, redirige a login.php
  */
-function require_login(): void {
-    if (!is_logged_in()) {
+function require_login(bool $forceDbCheck = false): void {
+    if (!is_logged_in($forceDbCheck)) {
         // Determinar ruta relativa a login.php
         $loginUrl = defined('BASE_URL') ? BASE_URL . 'login.php' : '/it_software/login.php';
+        $reason = (string) ($GLOBALS['__it_auth_reason'] ?? '');
+        if ($reason === 'timeout') {
+            $loginUrl .= '?timeout=1';
+        } elseif ($reason === 'revoked') {
+            $loginUrl .= '?revoked=1';
+        }
         header("Location: {$loginUrl}");
         exit;
     }
 }
 
 /**
- * Exige que el usuario autenticado tenga rol Administrador
+ * Exige que el usuario autenticado tenga rol Administrador (siempre revalida en BD)
  */
 function require_admin(): void {
-    require_login();
+    require_login(true);
     if (($_SESSION['user_rol'] ?? '') !== 'Administrador') {
         $ip = $_SERVER['REMOTE_ADDR'] ?? 'desconocida';
         $uid = (int) ($_SESSION['user_id'] ?? 0);
@@ -165,6 +226,7 @@ function login_user(array $user): void {
     $_SESSION['user_email'] = $user['email'];
     $_SESSION['user_rol'] = $user['rol'];
     $_SESSION['ultimo_acceso'] = time();
+    $_SESSION['auth_verified_at'] = time();
 
     // Renovar token CSRF al cambiar de contexto de sesión
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

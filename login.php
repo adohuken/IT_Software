@@ -21,6 +21,11 @@ if (is_logged_in()) {
 }
 
 $error = '';
+if (!empty($_GET['timeout'])) {
+    $error = 'Tu sesión se cerró por inactividad (30 minutos). Por favor inicia sesión nuevamente.';
+} elseif (!empty($_GET['revoked'])) {
+    $error = 'Tu sesión fue revocada porque la cuenta ya no se encuentra activa.';
+}
 $ipCliente = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
