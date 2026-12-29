@@ -13,6 +13,8 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 // 1. Validar Método HTTP
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -86,15 +88,69 @@ try {
 
     $target = $whitelist[$tipo];
     $db = Database::getConexion();
+    $userId = (int) $_SESSION['user_id'];
+    $ipCliente = substr((string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45);
 
-    // 6. Consultar el registro cifrado
-    $stmt = $db->prepare("SELECT `{$target['campo']}` FROM `{$target['tabla']}` WHERE `{$target['pk']}` = :id LIMIT 1");
+    // 5.1 Revalidar en BD que el operador IT siga Activo y sincronizar su rol real
+    $stmtUser = $db->prepare("SELECT rol, estado FROM equipo_it WHERE id = :uid LIMIT 1");
+    $stmtUser->execute([':uid' => $userId]);
+    $liveUser = $stmtUser->fetch(PDO::FETCH_ASSOC);
+    if (!$liveUser || ($liveUser['estado'] ?? '') !== 'Activo') {
+        logout_user();
+        http_response_code(401);
+        echo json_encode(['error' => 'Sesión revocada o usuario inactivo.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $userRol = (string) ($liveUser['rol'] ?? '');
+    $_SESSION['user_rol'] = $userRol;
+    $esAdmin = ($userRol === 'Administrador');
+
+    // 5.2 Control de Acceso Basado en Roles (RBAC): Tenants Cloud solo Administrador
+    if ($tipo === 'tenant' && !$esAdmin) {
+        error_log("RBAC api/reveal.php bloqueado: user_id={$userId} ({$userRol}) intentó revelar tenant #{$id} desde IP={$ipCliente}");
+        http_response_code(403);
+        echo json_encode(['error' => 'Acceso denegado: solo Administradores pueden revelar credenciales de Tenants Cloud.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // 5.3 Rate-limit anti-exfiltración masiva (máx. 25 revelaciones en 5 minutos por usuario)
+    ensure_security_tables($db);
+    try {
+        $stmtRate = $db->prepare("
+            SELECT COUNT(*) FROM auditoria_accesos
+            WHERE user_id = :uid AND fecha >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
+        ");
+        $stmtRate->execute([':uid' => $userId]);
+        $recentReveals = (int) $stmtRate->fetchColumn();
+        if ($recentReveals >= 25) {
+            error_log("RATE-LIMIT api/reveal.php excedido: user_id={$userId} ({$recentReveals} revelaciones en 5 min) IP={$ipCliente}");
+            http_response_code(429);
+            echo json_encode(['error' => 'Demasiadas consultas de contraseñas en poco tiempo. Espera unos minutos antes de continuar.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    } catch (Throwable $rateErr) {
+        error_log("Error verificando rate-limit en api/reveal.php: " . $rateErr->getMessage());
+    }
+
+    // 6. Consultar el registro cifrado (incluyendo propietario para bóveda web)
+    $selectCols = ($tipo === 'web')
+        ? "`{$target['campo']}`, `usuario_it_id`"
+        : "`{$target['campo']}`";
+    $stmt = $db->prepare("SELECT {$selectCols} FROM `{$target['tabla']}` WHERE `{$target['pk']}` = :id LIMIT 1");
     $stmt->execute([':id' => $id]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$row) {
         http_response_code(404);
         echo json_encode(['error' => 'Recurso no encontrado.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // 6.1 En bóveda web, impedir que un no-administrador revele credenciales privadas de otro integrante IT
+    if ($tipo === 'web' && !$esAdmin && !empty($row['usuario_it_id']) && (int) $row['usuario_it_id'] !== $userId) {
+        error_log("RBAC api/reveal.php bloqueado: user_id={$userId} intentó revelar credencial web #{$id} de usuario_it_id={$row['usuario_it_id']}");
+        http_response_code(403);
+        echo json_encode(['error' => 'Acceso denegado: esta credencial pertenece a otro integrante de IT.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -109,11 +165,7 @@ try {
     $passwordPlano = Security::decrypt($cifrado);
 
     // 8. Registrar evento en auditoria_accesos
-    $userId = (int)$_SESSION['user_id'];
-    $ipCliente = substr((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45);
-
     try {
-        ensure_security_tables($db);
         $auditStmt = $db->prepare("
             INSERT INTO auditoria_accesos (user_id, tipo, target_id, ip, fecha) 
             VALUES (:user_id, :tipo, :target_id, :ip, NOW())
