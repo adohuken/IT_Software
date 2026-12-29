@@ -1606,9 +1606,9 @@ require_once __DIR__ . '/../../includes/header.php';
             <p id="qrTipo" class="text-[11px] text-slate-500 mt-0.5 font-medium">Red Corporativa</p>
         </div>
 
-        <!-- Imagen del Código QR -->
+        <!-- Código QR Generado Localmente (sin envío a servidores externos) -->
         <div class="bg-white p-3 rounded-2xl border border-slate-200 inline-block shadow-sm">
-            <img id="qrImgWifi" src="" alt="Código QR Wi-Fi" class="w-48 h-48 mx-auto rounded-lg">
+            <div id="qrCanvasWifi" class="w-48 h-48 mx-auto flex items-center justify-center"></div>
         </div>
 
         <!-- Clave en Texto para copiar -->
@@ -1634,6 +1634,7 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
+<script src="<?= BASE_URL ?>assets/js/vendor/qrcode.min.js"></script>
 <script>
 function togglePass(idText, idMask) {
     const elText = document.getElementById(idText);
@@ -2109,30 +2110,61 @@ async function mostrarQrWifiSafe(id, ssid, tipo, seguridad, sede) {
     mostrarQrWifi(ssid, pass, tipo, seguridad, sede);
 }
 
+function escapeWifiQrField(str) {
+    return String(str || '').replace(/([\\;,:"])/g, '\\$1');
+}
+
 function mostrarQrWifi(ssid, pass, tipo, seguridad, sede) {
     document.getElementById('qrSsid').innerText = ssid;
     document.getElementById('qrTipo').innerText = tipo;
     document.getElementById('qrSede').innerText = sede;
     document.getElementById('qrPassTexto').innerText = pass;
-    
-    // Generar formato estandar WIFI:S:ssid;T:WPA;P:password;;
-    const qrData = `WIFI:S:${encodeURIComponent(ssid)};T:WPA;P:${encodeURIComponent(pass)};;`;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}`;
-    
-    document.getElementById('qrImgWifi').src = qrUrl;
-    
+
+    // Determinar tipo de cifrado estándar Wi-Fi QR (WPA | WEP | nopass)
+    const segUpper = String(seguridad || 'WPA').toUpperCase();
+    let qrAuth = 'WPA';
+    if (segUpper.includes('ABIERTA') || segUpper.includes('OPEN') || segUpper.includes('SIN')) {
+        qrAuth = 'nopass';
+    } else if (segUpper.includes('WEP')) {
+        qrAuth = 'WEP';
+    }
+
+    // Formato estándar WIFI:T:WPA;S:<ssid>;P:<pass>;; generado 100% localmente en el navegador
+    const qrData = qrAuth === 'nopass'
+        ? `WIFI:T:nopass;S:${escapeWifiQrField(ssid)};;`
+        : `WIFI:T:${qrAuth};S:${escapeWifiQrField(ssid)};P:${escapeWifiQrField(pass)};;`;
+
+    const qrContainer = document.getElementById('qrCanvasWifi');
+    if (qrContainer) {
+        qrContainer.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(qrContainer, {
+                text: qrData,
+                width: 192,
+                height: 192,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+    }
+
     const btnCopiar = document.getElementById('btnCopiarQrPass');
     if (btnCopiar) {
         btnCopiar.onclick = function() {
             copiarAlPortapapeles(pass, this);
         };
     }
-    
+
     document.getElementById('modalQrWifi').classList.remove('hidden');
 }
 
 function cerrarModalQrWifi() {
     document.getElementById('modalQrWifi').classList.add('hidden');
+    const qrContainer = document.getElementById('qrCanvasWifi');
+    if (qrContainer) qrContainer.innerHTML = '';
+    const passEl = document.getElementById('qrPassTexto');
+    if (passEl) passEl.innerText = '••••••••';
 }
 
 let filtroWifiEmpresaActivo = 'all';
