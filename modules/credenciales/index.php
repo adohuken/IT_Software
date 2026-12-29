@@ -151,12 +151,12 @@ if ($tab === 'm365') {
         <div>
             <?php if ($tab === 'm365'): ?>
                 <button type="button" onclick="abrirModal('modal-m365')"
-                    class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs flex items-center gap-2 transition duration-150">
+                    class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-2 transition duration-150">
                     <i class="fa-solid fa-plus text-xs"></i> Nueva Cuenta M365
                 </button>
             <?php else: ?>
                 <button type="button" onclick="abrirModalTenant()"
-                    class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-xs flex items-center gap-2 transition duration-150">
+                    class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-sm flex items-center gap-2 transition duration-150">
                     <i class="fa-solid fa-plus text-xs"></i> Nuevo Tenant
                 </button>
             <?php endif; ?>
@@ -165,7 +165,7 @@ if ($tab === 'm365') {
 
     <!-- Barra de Filtros Dinámicos -->
     <?php if ($tab === 'm365'): ?>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3.5">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3.5">
             <!-- Encabezado de filtros + accesos rápidos + limpiar -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                 <div class="flex flex-wrap items-center gap-2">
@@ -273,7 +273,7 @@ if ($tab === 'm365') {
             </div>
         </div>
     <?php else: ?>
-        <div class="bg-white p-4 rounded-2xl flex flex-col md:flex-row gap-3 items-center justify-between border border-slate-200/80 shadow-xs">
+        <div class="bg-white p-4 rounded-2xl flex flex-col md:flex-row gap-3 items-center justify-between border border-slate-200/80 shadow-sm">
             <div class="flex-1 w-full relative flex items-center">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
                 <input type="text" id="filtro-busqueda"
@@ -308,7 +308,7 @@ if ($tab === 'm365') {
     <!-- PESTAÑA 1: TABLA MICROSOFT 365 & LICENCIAS -->
     <!-- ========================================================================= -->
     <?php if ($tab === 'm365'): ?>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left modern-table text-xs">
                     <thead>
@@ -460,7 +460,7 @@ if ($tab === 'm365') {
     <!-- PESTAÑA 2: TABLA TENANTS CLOUD -->
     <!-- ========================================================================= -->
     <?php else: ?>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left modern-table text-xs">
                     <thead>
@@ -489,7 +489,7 @@ if ($tab === 'm365') {
                                             <p class="text-xs text-slate-400 mt-1">Registra los tenants cloud (Microsoft 365, Google Workspace, etc.) de cada empresa.</p>
                                         </div>
                                         <button type="button" onclick="abrirModalTenant()"
-                                            class="mt-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-xs flex items-center gap-2 transition">
+                                            class="mt-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-sm flex items-center gap-2 transition">
                                             <i class="fa-solid fa-plus text-xs"></i> Registrar Primer Tenant
                                         </button>
                                     </div>
@@ -911,7 +911,7 @@ if ($tab === 'm365') {
                     </h4>
                     <button type="button" id="em3_btn_ver_colaborador"
                         onclick="irAVerColaboradorDesdeEditM365()"
-                        class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-blue-600 hover:text-blue-700 text-[11px] font-bold transition shadow-2xs"
+                        class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-blue-600 hover:text-blue-700 text-[11px] font-bold transition shadow-sm"
                         title="Ir al módulo de Colaboradores para ver o editar sus datos">
                         <i class="fa-regular fa-user text-[10px]"></i>
                         <span>Ver Colaborador</span>

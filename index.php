@@ -671,12 +671,12 @@ require_once __DIR__ . '/includes/header.php';
             </p>
             <div class="inline-flex items-center gap-2">
                 <button type="button" disabled
-                    class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-400 shadow-2xs cursor-not-allowed inline-flex items-center gap-1.5">
+                    class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-400 shadow-sm cursor-not-allowed inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-chevron-left text-[10px]"></i>
                     <span>Anterior</span>
                 </button>
                 <button type="button" disabled
-                    class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-400 shadow-2xs cursor-not-allowed inline-flex items-center gap-1.5">
+                    class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-400 shadow-sm cursor-not-allowed inline-flex items-center gap-1.5">
                     <span>Siguiente</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                 </button>

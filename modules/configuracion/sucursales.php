@@ -157,9 +157,9 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
                 $cant_emp_sucs = count(array_filter($sucursales, fn($s) => $s['empresa_id'] == $emp['id']));
             ?>
                 <button type="button" data-action="filter-empresa-suc" data-empresa="<?= htmlspecialchars($emp['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" 
-                    class="btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5">
+                    class="btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm shrink-0 flex items-center gap-1.5">
                     <span><?= htmlspecialchars($emp['nombre']) ?></span>
-                    <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-bold font-mono"><?= $cant_emp_sucs ?></span>
+                    <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold font-mono"><?= $cant_emp_sucs ?></span>
                 </button>
             <?php endforeach; ?>
         </div>
@@ -214,7 +214,7 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
                                 </td>
 
                                 <td class="py-3.5 px-4">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border shadow-xs <?= $badgeEmpClass ?>">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border shadow-sm <?= $badgeEmpClass ?>">
                                         <i class="fa-solid fa-building text-[10px]"></i>
                                         <?= htmlspecialchars($s['empresa_nombre']) ?>
                                     </span>
@@ -446,7 +446,7 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
     function filtrarPorEmpresa(empNombre, btn) {
         _empresaActivaFiltro = empNombre;
         document.querySelectorAll('.btn-filtro-emp').forEach(b => {
-            b.className = 'btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5';
+            b.className = 'btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm shrink-0 flex items-center gap-1.5';
         });
         if (btn) {
             btn.className = 'btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-white shadow-sm shrink-0 flex items-center gap-1.5';

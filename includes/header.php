@@ -539,7 +539,7 @@ if (isset($_SESSION['user_nombre'])) {
                                 <?php else: ?>
                                     <a href="<?= $item['url'] ?>"
                                        title="<?= htmlspecialchars($item['label']) ?>"
-                                       class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition duration-150 <?= $is_active ? 'bg-blue-600 text-white font-semibold shadow-xs' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 font-medium' ?>">
+                                       class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition duration-150 <?= $is_active ? 'bg-blue-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 font-medium' ?>">
                                         <i class="<?= $item['icono'] ?> text-sm w-4 text-center shrink-0 <?= $is_active ? 'text-white' : 'text-slate-400' ?>"></i>
                                         <span class="sidebar-label truncate"><?= htmlspecialchars($item['label']) ?></span>
                                     </a>
@@ -554,7 +554,7 @@ if (isset($_SESSION['user_nombre'])) {
         <!-- CONTENEDOR PRINCIPAL (TOPBAR + CONTENIDO AL 100% DE ANCHO) -->
         <div id="main-content-wrapper" class="w-full flex-1 flex flex-col min-w-0 h-screen md:pl-64 transition-[padding] duration-300 ease-in-out">
             <!-- TOPBAR SUPERIOR (CRISP WHITE) -->
-            <header class="h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 bg-white border-b border-slate-200/80 shadow-xs shrink-0">
+            <header class="h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 bg-white border-b border-slate-200/80 shadow-sm shrink-0">
                 <div class="flex items-center gap-3">
                     <!-- Botón Toggle Menú Lateral (Siempre visible: Drawer en móvil / Colapsable en escritorio) -->
                     <button type="button" id="toggleMenuBtn" onclick="toggleSidebar()"
@@ -574,8 +574,8 @@ if (isset($_SESSION['user_nombre'])) {
                 <!-- Acciones Derecha (Perfil de Usuario y Salir) -->
                 <div class="flex items-center gap-3 sm:gap-4">
                     <?php if (isset($_SESSION['user_nombre'])): ?>
-                        <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 py-1.5 px-3 rounded-xl shadow-xs">
-                            <div class="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-xs">
+                        <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 py-1.5 px-3 rounded-xl shadow-sm">
+                            <div class="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white text-xs shrink-0 shadow-sm">
                                 <?= $iniciales ?>
                             </div>
                             <div class="hidden sm:flex flex-col text-left">
@@ -585,7 +585,7 @@ if (isset($_SESSION['user_nombre'])) {
                         </div>
                     <?php endif; ?>
 
-                    <a href="<?= BASE_URL ?>logout.php" class="h-9 px-3.5 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 text-slate-600 hover:text-rose-600 flex items-center gap-2 transition duration-150 text-xs font-semibold shadow-xs" title="Cerrar Sesión">
+                    <a href="<?= BASE_URL ?>logout.php" class="h-9 px-3.5 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 text-slate-600 hover:text-rose-600 flex items-center gap-2 transition duration-150 text-xs font-semibold shadow-sm" title="Cerrar Sesión">
                         <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                         <span class="hidden sm:inline">Salir</span>
                     </a>

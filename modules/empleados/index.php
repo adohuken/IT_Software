@@ -108,14 +108,14 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         </div>
         <div>
             <button onclick="abrirModal('modal-onboarding')"
-                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs flex items-center gap-2 transition duration-150">
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-2 transition duration-150">
                 <i class="fa-solid fa-user-plus text-xs"></i> Iniciar Onboarding IT
             </button>
         </div>
     </div>
 
     <!-- PANEL DE FILTROS ROBUSTO DE NIVELES ORGANIZACIONALES -->
-    <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80 space-y-4">
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
                 <i class="fa-solid fa-filter text-blue-600 text-xs"></i> Filtros por Empresa, Sucursal y Área
@@ -228,7 +228,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
     </div>
 
     <!-- Tabla General de Personal y Recursos -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left modern-table text-xs" id="tablaEmpleados">
                 <thead>
@@ -382,7 +382,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
         <div class="px-6 pt-4 pb-3 bg-slate-50/80 border-b border-slate-200/80 shrink-0">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist">
                 <button type="button" id="onb-tab-1" onclick="switchOnboardingTab(1)"
-                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-xs">
+                    class="onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-sm">
                     <span class="flex items-center gap-1.5"><i class="fa-solid fa-user text-[10px]"></i> 1. Datos Personales</span>
                     <span class="text-[10px] font-medium opacity-90">Obligatorio</span>
                 </button>
@@ -634,7 +634,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
 
             if (i === step) {
                 panel.classList.remove('hidden');
-                btn.className = 'onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-xs';
+                btn.className = 'onb-tab-btn px-3 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border border-emerald-600 bg-emerald-600 text-white shadow-sm';
                 if (sub) sub.className = 'text-[10px] font-medium opacity-90';
                 if (icon) icon.className = icon.className.replace(/text-[a-z]+-\d+|text-white/g, '').trim() + ' text-white';
             } else {
@@ -1045,7 +1045,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
             <div class="flex items-center gap-2 shrink-0">
                 <button type="button"
                     onclick="cerrarModal('modal-ficha-360'); if (window.currentEmp360) abrirEditarEmpleado(window.currentEmp360);"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold transition shadow-xs"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold transition shadow-sm"
                     title="Editar datos personales, equipo o credenciales">
                     <i class="fa-solid fa-pen text-[11px]"></i>
                     <span>Editar Datos</span>
@@ -1077,7 +1077,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                     </div>
                     <button type="button" id="f360_btn_gestionar_m365"
                         onclick="irAGestionarLicenciaM365()"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-200 text-emerald-700 text-[11px] font-bold transition shadow-2xs"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100/70 border border-emerald-200 text-emerald-700 text-[11px] font-bold transition shadow-sm"
                         title="Abrir y editar esta licencia en Microsoft 365">
                         <i class="fa-solid fa-sliders text-[10px]"></i>
                         <span>Gestionar Licencia</span>
@@ -1335,7 +1335,7 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                             </span>
                             <button type="button"
                                 onclick="irAVerEquipoInventario('${escapeHtml(eqSearchKey)}')"
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-cyan-100/70 border border-cyan-200 text-cyan-700 text-[11px] font-bold transition shadow-2xs"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-cyan-100/70 border border-cyan-200 text-cyan-700 text-[11px] font-bold transition shadow-sm"
                                 title="Ver este equipo filtrado en el Inventario">
                                 <i class="fa-solid fa-boxes-stacked text-[10px]"></i>
                                 <span>Ver en Inventario</span>

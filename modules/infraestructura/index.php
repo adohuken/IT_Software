@@ -313,9 +313,9 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <!-- KPI Cards Resumen Executive -->
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-network-wired"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">En Red</span>
@@ -326,9 +326,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-ethernet"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Hardware</span>
@@ -339,9 +339,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-server"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Data Center</span>
@@ -352,9 +352,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-sitemap"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">IPAM</span>
@@ -365,9 +365,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between col-span-2 md:col-span-1">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between col-span-2 md:col-span-1">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-wifi"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">WLAN</span>
@@ -384,22 +384,22 @@ require_once __DIR__ . '/../../includes/header.php';
         <a href="?tab=equipos_red" class="px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 <?= $tab === 'equipos_red' ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-white/60 text-slate-600 hover:bg-white hover:text-slate-800 border border-slate-200/80' ?>">
             <i class="fa-solid fa-server"></i>
             <span>Dispositivos IP & Red</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black <?= $tab === 'equipos_red' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_dispositivos ?></span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black <?= $tab === 'equipos_red' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_dispositivos ?></span>
         </a>
         <a href="?tab=matriz_ip" class="px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 <?= $tab === 'matriz_ip' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20' : 'bg-white/60 text-slate-600 hover:bg-white hover:text-slate-800 border border-slate-200/80' ?>">
             <i class="fa-solid fa-sitemap"></i>
             <span>Matriz de Subredes & IPs</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black <?= $tab === 'matriz_ip' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_subredes_cnt ?></span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black <?= $tab === 'matriz_ip' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_subredes_cnt ?></span>
         </a>
         <a href="?tab=wifi" class="px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 <?= $tab === 'wifi' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20' : 'bg-white/60 text-slate-600 hover:bg-white hover:text-slate-800 border border-slate-200/80' ?>">
             <i class="fa-solid fa-wifi"></i>
             <span>Redes Wi-Fi por Sede</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black <?= $tab === 'wifi' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_wifi_cnt ?></span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black <?= $tab === 'wifi' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= $total_wifi_cnt ?></span>
         </a>
         <a href="../internet/index.php" class="px-4 py-2.5 rounded-xl transition flex items-center gap-2 shrink-0 bg-white/60 text-slate-600 hover:bg-white hover:text-slate-800 border border-slate-200/80">
             <i class="fa-solid fa-globe text-cyan-600"></i>
             <span>Proveedores de Internet</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-cyan-100 text-cyan-700 font-mono">WAN</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-100 text-cyan-700 font-mono">WAN</span>
         </a>
     </div>
 
@@ -530,7 +530,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                     <?= htmlspecialchars($d['sucursal_nombre'] ?? 'Sin Sucursal') ?>
                                                 </p>
                                                 <div class="flex items-center gap-1.5 mt-0.5">
-                                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                                                         <i class="fa-solid fa-building text-[9px] text-slate-400"></i>
                                                         <?= htmlspecialchars($d['empresa_nombre'] ?? 'Sin Empresa') ?>
                                                     </span>
@@ -643,7 +643,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                 <!-- Métricas Globales de Capacidad IP -->
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-sm">
                         <div class="flex items-center justify-between text-slate-400 mb-1">
                             <span class="text-[11px] font-bold uppercase tracking-wider">Subredes Totales</span>
                             <i class="fa-solid fa-network-wired text-emerald-600"></i>
@@ -652,7 +652,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         <p class="text-[11px] font-semibold text-emerald-600 mt-0.5"><?= $total_subredes_activas ?> Subredes Activas</p>
                     </div>
 
-                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-sm">
                         <div class="flex items-center justify-between text-slate-400 mb-1">
                             <span class="text-[11px] font-bold uppercase tracking-wider">Pool Total Hosts</span>
                             <i class="fa-solid fa-server text-blue-600"></i>
@@ -661,7 +661,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         <p class="text-[11px] font-semibold text-slate-500 mt-0.5">IPs Asignables</p>
                     </div>
 
-                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-sm">
                         <div class="flex items-center justify-between text-slate-400 mb-1">
                             <span class="text-[11px] font-bold uppercase tracking-wider">IPs en Uso</span>
                             <i class="fa-solid fa-link text-indigo-600"></i>
@@ -670,7 +670,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         <p class="text-[11px] font-semibold text-slate-500 mt-0.5">Equipos Mapeados</p>
                     </div>
 
-                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
+                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 shadow-sm">
                         <div class="flex items-center justify-between text-slate-400 mb-1">
                             <span class="text-[11px] font-bold uppercase tracking-wider">IPs Disponibles</span>
                             <i class="fa-solid fa-circle-check text-teal-600"></i>
@@ -688,7 +688,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     </div>
 
                     <div class="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1" id="filtrosEmpresaSubred">
-                        <button type="button" onclick="filtrarEmpresaSubred('all', this)" class="filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs">Todas</button>
+                        <button type="button" onclick="filtrarEmpresaSubred('all', this)" class="filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm">Todas</button>
                         <button type="button" onclick="filtrarEmpresaSubred('MASTERTEC', this)" class="filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700">Mastertec</button>
                         <button type="button" onclick="filtrarEmpresaSubred('SUMINISTROS', this)" class="filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700">Suministros Integrales</button>
                         <button type="button" onclick="filtrarEmpresaSubred('CENTRO', this)" class="filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700">Centro de Pintura</button>
@@ -727,7 +727,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         if ($pct >= 70 && $pct < 90) $bar_color = 'bg-amber-500';
                         if ($pct >= 90) $bar_color = 'bg-rose-500';
                     ?>
-                        <div class="card-subred bg-white/90 backdrop-blur-xl rounded-3xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-4"
+                        <div class="card-subred bg-white/90 backdrop-blur-xl rounded-3xl p-5 border border-slate-200/90 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-4"
                              data-empresa="<?= htmlspecialchars($sub['empresa_nombre'] ?? '') ?>"
                              data-sucursal="<?= htmlspecialchars($sub['sucursal_nombre'] ?? '') ?>"
                              data-search="<?= htmlspecialchars(strtolower(($sub['sucursal_nombre'] ?? '') . ' ' . ($sub['empresa_nombre'] ?? '') . ' ' . $sub['nombre_red'] . ' ' . $sub['segmento_cidr'] . ' ' . $sub['gateway'] . ' ' . ($sub['vlan'] ?? ''))) ?>">
@@ -837,7 +837,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                         data-action="call-json"
                                         data-fn="verDetalleSubred"
                                         data-payload='<?= json_encode($sub, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
-                                        class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs">
+                                        class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
                                     <i class="fa-solid fa-list-check text-xs"></i>
                                     <span>Ver IPs & Equipos (<?= $sub['usadas'] ?>)</span>
                                 </button>
@@ -919,7 +919,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <!-- Filtros rápidos de Empresa (Chips) -->
             <div id="filtrosEmpresaWifi" class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
                 <span class="text-[11px] font-bold text-slate-500 mr-1"><i class="fa-solid fa-filter text-slate-400 mr-1"></i> Empresa:</span>
-                <button type="button" onclick="filtrarEmpresaWifi('all', this)" class="filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs">
+                <button type="button" onclick="filtrarEmpresaWifi('all', this)" class="filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm">
                     Todas las Empresas
                 </button>
                 <button type="button" onclick="filtrarEmpresaWifi('SUMINISTROS INTEGRALES', this)" class="filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700">
@@ -991,7 +991,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     </button>
                 </div>
             <?php else: ?>
-                <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-sm">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-gradient-to-r from-slate-900 to-slate-800 text-white uppercase text-[10px] tracking-wider font-bold">
@@ -1057,7 +1057,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                         <span class="text-lg leading-none" title="País"><?= $bandera ?></span>
                                         <div>
                                             <span class="font-black text-slate-800 block text-xs"><?= htmlspecialchars($rw['sucursal_nombre'] ?? 'Sin Sede') ?></span>
-                                            <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 inline-block mt-0.5">
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 inline-block mt-0.5">
                                                 <?= htmlspecialchars($rw['empresa_nombre'] ?? 'N/A') ?>
                                             </span>
                                         </div>
@@ -1081,7 +1081,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                 <!-- Password (PASS) con Ojo y Copiar -->
                                 <td class="p-3.5 font-mono">
-                                    <div class="inline-flex items-center gap-1.5 bg-slate-100/90 border border-slate-200 px-2.5 py-1 rounded-xl shadow-2xs">
+                                    <div class="inline-flex items-center gap-1.5 bg-slate-100/90 border border-slate-200 px-2.5 py-1 rounded-xl shadow-sm">
                                         <span id="pass_masked_<?= $rw['id'] ?>" class="text-slate-600 font-bold select-all tracking-wider text-xs">••••••••••••</span>
                                         <span id="pass_plain_<?= $rw['id'] ?>" class="text-indigo-900 font-bold select-all tracking-normal text-xs hidden" data-tipo="wifi" data-id="<?= (int)$rw['id'] ?>">••••••••••••</span>
                                         
@@ -1894,7 +1894,7 @@ function filtrarEmpresaSubred(empresa, btn) {
         b.className = 'filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700';
     });
     if (btn) {
-        btn.className = 'filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs';
+        btn.className = 'filtro-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm';
     }
     
     filtrarSubredes();
@@ -2143,7 +2143,7 @@ function filtrarEmpresaWifi(empresa, btn) {
         b.className = 'filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700';
     });
     if (btn) {
-        btn.className = 'filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs';
+        btn.className = 'filtro-wifi-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm';
     }
     filtrarWifi();
 }

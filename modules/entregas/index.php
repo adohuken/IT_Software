@@ -74,7 +74,7 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
 <div class="max-w-[1400px] mx-auto space-y-6">
 
     <!-- Encabezado y Acción Principal -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
         <div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                 <i class="fa-solid fa-file-signature text-blue-600 text-base"></i> Recepción y Entregas de Equipos
@@ -83,7 +83,7 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
                 Gestión de equipos ingresados a IT para mantenimiento/configuración y emisión de Actas de Entrega oficiales.
             </p>
         </div>
-        <button onclick="openModalNuevo()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition duration-150 flex items-center gap-2 shrink-0">
+        <button onclick="openModalNuevo()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition duration-150 flex items-center gap-2 shrink-0">
             <i class="fa-solid fa-plus text-xs"></i>
             <span>Nuevo Ingreso de Equipo</span>
         </button>

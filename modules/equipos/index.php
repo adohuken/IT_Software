@@ -166,7 +166,7 @@ if ($ver_historial_id > 0) {
 
         <div class="flex items-center gap-2">
             <button type="button" onclick="abrirNuevoEquipo()"
-                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition duration-150 shadow-xs flex items-center gap-2">
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition duration-150 shadow-sm flex items-center gap-2">
                 <i class="fa-solid fa-plus text-xs"></i> Nuevo Equipo
             </button>
         </div>
@@ -176,7 +176,7 @@ if ($ver_historial_id > 0) {
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Tarjeta 1: Total Activos -->
         <div onclick="filtrarPorEstado('')"
-            class="bg-white rounded-2xl p-5 border <?= empty($filtro_estado) ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-xs' : 'border-slate-200/80 shadow-xs hover:border-slate-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
+            class="bg-white rounded-2xl p-5 border <?= empty($filtro_estado) ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-sm' : 'border-slate-200/80 shadow-sm hover:border-slate-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
             <div class="flex items-start justify-between">
                 <div>
                     <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Total
@@ -197,7 +197,7 @@ if ($ver_historial_id > 0) {
 
         <!-- Tarjeta 2: Asignados -->
         <div onclick="filtrarPorEstado('Asignado')"
-            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Asignado' ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-xs' : 'border-slate-200/80 shadow-xs hover:border-blue-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
+            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Asignado' ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-sm' : 'border-slate-200/80 shadow-sm hover:border-blue-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
             <div class="flex items-start justify-between">
                 <div>
                     <div class="flex items-center gap-2">
@@ -220,7 +220,7 @@ if ($ver_historial_id > 0) {
 
         <!-- Tarjeta 3: Disponibles en Stock (Sin Asignar) -->
         <div onclick="filtrarPorEstado('Disponible')"
-            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Disponible' ? 'border-emerald-600 ring-2 ring-emerald-500/20 shadow-xs' : 'border-slate-200/80 shadow-xs hover:border-emerald-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
+            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Disponible' ? 'border-emerald-600 ring-2 ring-emerald-500/20 shadow-sm' : 'border-slate-200/80 shadow-sm hover:border-emerald-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
             <div class="flex items-start justify-between">
                 <div>
                     <div class="flex items-center gap-2">
@@ -250,7 +250,7 @@ if ($ver_historial_id > 0) {
 
         <!-- Tarjeta 4: En Mantenimiento -->
         <div onclick="filtrarPorEstado('Mantenimiento')"
-            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Mantenimiento' ? 'border-amber-600 ring-2 ring-amber-500/20 shadow-xs' : 'border-slate-200/80 shadow-xs hover:border-amber-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
+            class="bg-white rounded-2xl p-5 border <?= $filtro_estado === 'Mantenimiento' ? 'border-amber-600 ring-2 ring-amber-500/20 shadow-sm' : 'border-slate-200/80 shadow-sm hover:border-amber-300 hover:shadow-sm' ?> transition-all cursor-pointer group flex flex-col justify-between">
             <div class="flex items-start justify-between">
                 <div>
                     <div class="flex items-center gap-2">

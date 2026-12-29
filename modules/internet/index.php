@@ -228,9 +228,9 @@ function obtenerEstiloISP($proveedor) {
                 $cant_emp_isp = count(array_filter($enlaces, fn($e) => $e['empresa_id'] == $emp['id']));
             ?>
                 <button type="button" data-action="filter-empresa-isp" data-empresa="<?= htmlspecialchars($emp['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" 
-                    class="btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5">
+                    class="btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm shrink-0 flex items-center gap-1.5">
                     <span><?= htmlspecialchars($emp['nombre']) ?></span>
-                    <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-bold font-mono"><?= $cant_emp_isp ?></span>
+                    <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold font-mono"><?= $cant_emp_isp ?></span>
                 </button>
             <?php endforeach; ?>
         </div>
@@ -298,19 +298,19 @@ function obtenerEstiloISP($proveedor) {
                             <div class="space-y-1.5">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <!-- Badge Empresa -->
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold border shadow-2xs <?= $empresaBadgeClass ?>">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold border shadow-sm <?= $empresaBadgeClass ?>">
                                         <i class="fa-solid fa-building text-[9px]"></i>
                                         <?= htmlspecialchars($e['empresa_nombre']) ?>
                                     </span>
                                     <!-- Badge Sede -->
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 shadow-sm">
                                         <span><?= $bandera['flag'] ?></span>
                                         <strong><?= htmlspecialchars($e['sucursal_nombre']) ?></strong>
                                     </span>
                                 </div>
                                 <!-- Nombre del Proveedor ISP -->
                                 <div class="flex items-center gap-2 pt-1">
-                                    <div class="h-9 w-9 rounded-xl <?= $estilo['color'] ?> border flex items-center justify-center text-base shrink-0 shadow-xs">
+                                    <div class="h-9 w-9 rounded-xl <?= $estilo['color'] ?> border flex items-center justify-center text-base shrink-0 shadow-sm">
                                         <i class="<?= $estilo['icon'] ?>"></i>
                                     </div>
                                     <div>
@@ -542,7 +542,7 @@ function obtenerEstiloISP($proveedor) {
                                 data-action="call-json"
                                 data-fn="abrirEditarEnlace"
                                 data-payload='<?= json_encode($e, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
-                                class="h-8 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 transition shadow-xs flex items-center gap-1.5"
+                                class="h-8 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 transition shadow-sm flex items-center gap-1.5"
                                 title="Editar enlace">
                                 <i class="fa-solid fa-pen-to-square text-xs text-slate-500"></i>
                                 <span>Editar</span>
@@ -551,7 +551,7 @@ function obtenerEstiloISP($proveedor) {
                                 data-action="confirm-delete-enlace"
                                 data-id="<?= (int) $e['id'] ?>"
                                 data-label="<?= htmlspecialchars($e['proveedor'] . ' - ' . $e['sucursal_nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
-                                class="h-8 w-8 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition shadow-xs flex items-center justify-center"
+                                class="h-8 w-8 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition shadow-sm flex items-center justify-center"
                                 title="Eliminar enlace">
                                 <i class="fa-solid fa-trash-can text-xs"></i>
                             </button>
@@ -1214,7 +1214,7 @@ function obtenerEstiloISP($proveedor) {
     function filtrarPorEmpresaISP(empNombre, btn) {
         _empresaActivaFiltroISP = empNombre;
         document.querySelectorAll('.btn-filtro-emp-isp').forEach(b => {
-            b.className = 'btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5';
+            b.className = 'btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm shrink-0 flex items-center gap-1.5';
         });
         if (btn) {
             btn.className = 'btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-white shadow-sm shrink-0 flex items-center gap-1.5';

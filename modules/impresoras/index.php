@@ -92,9 +92,9 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <!-- KPI Cards Resumen -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-print"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Parque Activo</span>
@@ -105,9 +105,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-network-wired"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">En Red</span>
@@ -118,9 +118,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-circle-check"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Operativas</span>
@@ -131,9 +131,9 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        <div class="bg-white/90 backdrop-blur-xl p-4 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
             <div class="flex items-center justify-between mb-2">
-                <span class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-lg shadow-2xs">
+                <span class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-lg shadow-sm">
                     <i class="fa-solid fa-building"></i>
                 </span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Cobertura</span>
@@ -196,7 +196,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <!-- Filtros rápidos de Empresa (Chips) -->
         <div id="filtrosEmpresaImp" class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
             <span class="text-[11px] font-bold text-slate-500 mr-1"><i class="fa-solid fa-filter text-slate-400 mr-1"></i> Empresa:</span>
-            <button type="button" onclick="filtrarEmpresaImp('all', this)" class="filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs">
+            <button type="button" onclick="filtrarEmpresaImp('all', this)" class="filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm">
                 Todas las Empresas
             </button>
             <button type="button" onclick="filtrarEmpresaImp('SUMINISTROS INTEGRALES', this)" class="filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700">
@@ -225,7 +225,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 </button>
             </div>
         <?php else: ?>
-            <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-sm">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-gradient-to-r from-slate-900 to-slate-800 text-white uppercase text-[10px] tracking-wider font-bold">
@@ -279,7 +279,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <div>
                                         <span class="font-black text-slate-800 block text-xs"><?= htmlspecialchars($imp['sucursal_nombre'] ?? 'Sin Sede') ?></span>
                                         <div class="flex items-center gap-1 mt-0.5">
-                                            <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
                                                 <?= htmlspecialchars($imp['empresa_nombre'] ?? 'N/A') ?>
                                             </span>
                                             <?php if (!empty($imp['ubicacion_area'])): ?>
@@ -375,7 +375,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                         </span>
                                     <?php endif; ?>
                                     <?php if (!empty($imp['toner_insumos'])): ?>
-                                        <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200 inline-block">
+                                        <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 inline-block">
                                             <i class="fa-solid fa-fill-drip text-[8px] mr-1"></i><?= htmlspecialchars($imp['toner_insumos']) ?>
                                         </span>
                                     <?php endif; ?>
@@ -720,7 +720,7 @@ function filtrarEmpresaImp(empresa, btn) {
         b.className = 'filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-100 hover:bg-slate-200 text-slate-700';
     });
     if (btn) {
-        btn.className = 'filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-xs';
+        btn.className = 'filtro-imp-empresa-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-slate-900 text-white shadow-sm';
     }
     filtrarImpresoras();
 }
