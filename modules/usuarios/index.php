@@ -450,7 +450,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                 <div>
                     <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1">Contraseña de Acceso</label>
-                    <input type="password" name="password" required placeholder="Mínimo 8 caracteres"
+                    <input type="password" name="password" required minlength="12" placeholder="Mínimo 12 caracteres"
                            class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
                 </div>
                 
@@ -515,7 +515,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                 <div>
                     <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider block mb-1">Nueva Contraseña</label>
-                    <input type="password" name="password" id="edit_password" placeholder="Opcional: Dejar en blanco para no cambiar" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs text-slate-800 focus:outline-none">
+                    <input type="password" name="password" id="edit_password" minlength="12" placeholder="Opcional (mín. 12 caracteres): dejar en blanco para no cambiar" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3.5 text-xs text-slate-800 focus:outline-none">
                 </div>
                 
                 <div class="grid grid-cols-2 gap-4">

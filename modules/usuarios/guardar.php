@@ -132,6 +132,11 @@ try {
         }
 
         if ($password !== '') {
+            if (mb_strlen($password, 'UTF-8') < 12) {
+                $_SESSION['flash_error'] = 'La contraseña de operadores IT debe tener al menos 12 caracteres.';
+                header('Location: index.php');
+                exit;
+            }
             $password_hash = password_hash($password, PASSWORD_BCRYPT);
             $stmt = $db->prepare("UPDATE equipo_it SET nombre = ?, email = ?, password_hash = ?, rol = ?, estado = ? WHERE id = ?");
             $stmt->execute([$nombre, $email, $password_hash, $rol, $estado, $user_id]);
@@ -148,8 +153,8 @@ try {
 
         $_SESSION['flash_success'] = "El usuario de IT \"{$nombre}\" ha sido actualizado.";
     } else {
-        if ($password === '') {
-            $_SESSION['flash_error'] = 'La contraseña es requerida para nuevos usuarios de IT.';
+        if ($password === '' || mb_strlen($password, 'UTF-8') < 12) {
+            $_SESSION['flash_error'] = 'La contraseña es obligatoria y debe tener al menos 12 caracteres para nuevos usuarios de IT.';
             header('Location: index.php');
             exit;
         }

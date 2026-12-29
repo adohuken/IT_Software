@@ -35,8 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $db = Database::getConexion();
 
-        // 1. Verificar Anti-Fuerza Bruta (Rate Limit por IP: máx 5 intentos en 15 min)
-        if (check_login_rate_limit($db, $ipCliente)) {
+        // 1. Verificar Anti-Fuerza Bruta (Rate Limit por IP y por cuenta: máx 5 IP / 8 email en 15 min)
+        if (check_login_rate_limit($db, $ipCliente, $email)) {
             http_response_code(429);
             $error = 'Demasiados intentos fallidos. Por favor espera 15 minutos antes de volver a intentar.';
         } elseif (!csrf_verify()) {
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($user && $user['estado'] === 'Activo' && password_verify($password, $user['password_hash'])) {
                 // Autenticación correcta: limpiar intentos fallidos y regenerar sesión
-                clear_login_failures($db, $ipCliente);
+                clear_login_failures($db, $ipCliente, $email);
                 login_user($user);
 
                 header('Location: index.php');

@@ -257,10 +257,11 @@ function logout_user(): void {
 }
 
 /**
- * Comprueba si una IP ha superado el límite de intentos de inicio de sesión fallidos
- * (Límite: 5 intentos fallidos en los últimos 15 minutos)
+ * Comprueba si una IP o una cuenta (email) ha superado el límite de intentos fallidos
+ * - Por IP: máx. 5 intentos fallidos en 15 minutos
+ * - Por cuenta (email): máx. 8 intentos fallidos en 15 minutos (mitiga fuerza bruta distribuida)
  */
-function check_login_rate_limit(PDO $db, string $ip): bool {
+function check_login_rate_limit(PDO $db, string $ip, string $email = ''): bool {
     ensure_security_tables($db);
     try {
         $stmt = $db->prepare("
@@ -269,8 +270,23 @@ function check_login_rate_limit(PDO $db, string $ip): bool {
             WHERE ip = :ip AND fecha >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
         ");
         $stmt->execute([':ip' => $ip]);
-        $intentos = (int)$stmt->fetchColumn();
-        return $intentos >= 5;
+        if ((int) $stmt->fetchColumn() >= 5) {
+            return true;
+        }
+
+        $emailClean = strtolower(trim($email));
+        if ($emailClean !== '') {
+            $stmtEmail = $db->prepare("
+                SELECT COUNT(*)
+                FROM login_attempts
+                WHERE LOWER(email) = :email AND fecha >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+            ");
+            $stmtEmail->execute([':email' => $emailClean]);
+            if ((int) $stmtEmail->fetchColumn() >= 8) {
+                return true;
+            }
+        }
+        return false;
     } catch (Throwable $e) {
         error_log("Error comprobando login_rate_limit: " . $e->getMessage());
         return false;
@@ -289,7 +305,7 @@ function record_login_failure(PDO $db, string $ip, string $email): void {
         ");
         $stmt->execute([
             ':ip' => substr($ip, 0, 45),
-            ':email' => substr($email, 0, 150)
+            ':email' => substr(strtolower(trim($email)), 0, 150)
         ]);
     } catch (Throwable $e) {
         error_log("Error registrando login_failure: " . $e->getMessage());
@@ -297,12 +313,18 @@ function record_login_failure(PDO $db, string $ip, string $email): void {
 }
 
 /**
- * Limpia el historial de intentos fallidos de una IP tras un login exitoso
+ * Limpia el historial de intentos fallidos de una IP (y opcionalmente cuenta) tras login exitoso
  */
-function clear_login_failures(PDO $db, string $ip): void {
+function clear_login_failures(PDO $db, string $ip, string $email = ''): void {
     try {
-        $stmt = $db->prepare("DELETE FROM login_attempts WHERE ip = :ip");
-        $stmt->execute([':ip' => $ip]);
+        $emailClean = strtolower(trim($email));
+        if ($emailClean !== '') {
+            $stmt = $db->prepare("DELETE FROM login_attempts WHERE ip = :ip OR LOWER(email) = :email");
+            $stmt->execute([':ip' => $ip, ':email' => $emailClean]);
+        } else {
+            $stmt = $db->prepare("DELETE FROM login_attempts WHERE ip = :ip");
+            $stmt->execute([':ip' => $ip]);
+        }
     } catch (Throwable $e) {
         error_log("Error limpiando login_failures: " . $e->getMessage());
     }
