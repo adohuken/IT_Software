@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 // 1. Configuración de parámetros de cookies seguras de sesión
 if (session_status() === PHP_SESSION_NONE) {
-    $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+    $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? '') == 443)
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
 
     // Directivas de sesión en php.ini a nivel de ejecución
     ini_set('session.cookie_httponly', '1');
