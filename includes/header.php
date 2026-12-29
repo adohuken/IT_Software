@@ -251,7 +251,7 @@ if (isset($_SESSION['user_nombre'])) {
     </script>
     
     <!-- FontAwesome para Iconos -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     
     <!-- Estilos Personalizados -->
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/styles.css?v=<?= @filemtime(__DIR__ . '/../assets/css/styles.css') ?: '2' ?>">
@@ -456,8 +456,8 @@ if (isset($_SESSION['user_nombre'])) {
     </script>
     
     <!-- TomSelect para Dropdowns Buscables -->
-    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet" integrity="sha384-dC18+guBm9Lk5IBQfkKIOw2YSxXWMsiuPfIOZNPilutZQn6MgBvcx+vejNQYlrbc" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js" integrity="sha384-cnROoUgVILyibe3J0zhzWoJ9p2WmdnK7j/BOTSWqVDbC1pVw2d+i6Q/1ESKJKCYf" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <style>
         .ts-control { border-radius: 0.75rem !important; padding: 0.65rem 1rem !important; border-color: #e2e8f0 !important; background-color: #ffffff !important; font-size: 0.875rem !important; color: #0f172a !important; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important; }
         .ts-control.focus { border-color: #2563eb !important; ring: 2px !important; ring-color: rgba(37,99,235,0.2) !important; background-color: #fff !important; }
@@ -466,7 +466,7 @@ if (isset($_SESSION['user_nombre'])) {
         .ts-dropdown .option.active { background-color: #eff6ff !important; color: #2563eb !important; }
     </style>
     <!-- SweetAlert2 para Modales de Confirmación y Notificaciones Toast -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body class="bg-[#f8fafc] text-slate-800 h-screen overflow-hidden flex antialiased">
 
