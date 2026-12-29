@@ -577,8 +577,9 @@ if ($tab === 'm365') {
                                         <?php endif; ?>
                                     </td>
                                     <td class="py-3 px-4 text-xs" onclick="event.stopPropagation();">
-                                        <?php if (!empty($tenant['url_portal'])): ?>
-                                            <a href="<?= htmlspecialchars($tenant['url_portal'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"
+                                        <?php $safePortal = safe_url($tenant['url_portal'] ?? ''); ?>
+                                        <?php if ($safePortal !== ''): ?>
+                                            <a href="<?= htmlspecialchars($safePortal, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"
                                                 class="text-blue-600 hover:text-blue-800 hover:underline font-medium inline-flex items-center gap-1">
                                                 <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Portal
                                             </a>

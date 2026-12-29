@@ -1269,7 +1269,7 @@ function obtenerEstiloISP($proveedor) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 hover:border-cyan-500 transition flex items-center gap-1.5 text-[11px] cursor-pointer';
-            btn.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${item.color}"></span><span class="text-slate-400 font-normal">${item.label}:</span> <strong>${item.host}</strong>`;
+            btn.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${escapeHtml(item.color)}"></span><span class="text-slate-400 font-normal">${escapeHtml(item.label)}:</span> <strong>${escapeHtml(item.host)}</strong>`;
             btn.onclick = () => {
                 document.getElementById('ping_target_host').value = item.host;
                 document.getElementById('ping_target_label').value = item.label;
@@ -1326,7 +1326,7 @@ function obtenerEstiloISP($proveedor) {
         kpiDuration.innerHTML = '<span class="text-slate-400 animate-pulse text-xs">...</span>';
 
         const timestamp = new Date().toLocaleTimeString();
-        term.innerHTML = `<span class="text-cyan-400 font-bold">[${timestamp}] $ ping -n 4 ${host}</span>\n<span class="text-slate-400">Iniciando diagnóstico ICMP hacia <strong>${host}</strong>${label ? ' [' + label + ']' : ''}...</span>\n`;
+        term.innerHTML = `<span class="text-cyan-400 font-bold">[${escapeHtml(timestamp)}] $ ping -n 4 ${escapeHtml(host)}</span>\n<span class="text-slate-400">Iniciando diagnóstico ICMP hacia <strong>${escapeHtml(host)}</strong>${label ? ' [' + escapeHtml(label) + ']' : ''}...</span>\n`;
         term.scrollTop = term.scrollHeight;
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -1353,7 +1353,7 @@ function obtenerEstiloISP($proveedor) {
                 kpiLatency.innerText = 'N/A';
                 kpiLoss.innerText = '100%';
                 kpiDuration.innerText = '--';
-                term.innerHTML += `\n<span class="text-rose-400 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Error: ${data.error || 'No se pudo contactar el host.'}</span>\n`;
+                term.innerHTML += `\n<span class="text-rose-400 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Error: ${escapeHtml(data.error || 'No se pudo contactar el host.')}</span>\n`;
                 term.scrollTop = term.scrollHeight;
                 return;
             }
@@ -1367,8 +1367,8 @@ function obtenerEstiloISP($proveedor) {
                 kpiStatus.innerHTML = '<span class="h-2 w-2 rounded-full bg-rose-500"></span><span class="text-rose-400 font-bold">OFFLINE / INALCANZABLE</span>';
             }
 
-            kpiLatency.innerHTML = `<span class="${data.status === 'online' ? 'text-emerald-400' : (data.status === 'degraded' ? 'text-amber-400' : 'text-slate-400')} font-bold text-sm sm:text-base">${data.avg_latency}</span>`;
-            kpiLoss.innerHTML = `<span class="${data.loss === '0%' ? 'text-emerald-400' : 'text-rose-400'} font-bold">${data.loss}</span> <span class="text-slate-400 text-xs">(${data.packets_ok}/${data.packets_sent})</span>`;
+            kpiLatency.innerHTML = `<span class="${data.status === 'online' ? 'text-emerald-400' : (data.status === 'degraded' ? 'text-amber-400' : 'text-slate-400')} font-bold text-sm sm:text-base">${escapeHtml(data.avg_latency)}</span>`;
+            kpiLoss.innerHTML = `<span class="${data.loss === '0%' ? 'text-emerald-400' : 'text-rose-400'} font-bold">${escapeHtml(data.loss)}</span> <span class="text-slate-400 text-xs">(${escapeHtml(data.packets_ok)}/${escapeHtml(data.packets_sent)})</span>`;
             kpiDuration.innerText = `${data.duration_ms} ms`;
 
             // Formatear líneas con colores terminal NOC
@@ -1391,21 +1391,22 @@ function obtenerEstiloISP($proveedor) {
                 outputFormatted = escapeHtml(data.raw_output || 'Sin respuesta del sistema.');
             }
 
-            term.innerHTML += `\n${outputFormatted}\n<span class="text-slate-500 font-mono"># Diagnóstico finalizado en ${data.duration_ms}ms · Timestamp: ${data.timestamp}</span>\n`;
+            term.innerHTML += `\n${outputFormatted}\n<span class="text-slate-500 font-mono"># Diagnóstico finalizado en ${escapeHtml(data.duration_ms)}ms · Timestamp: ${escapeHtml(data.timestamp)}</span>\n`;
             term.scrollTop = term.scrollHeight;
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-play text-[11px]"></i> <span>Ejecutar Ping</span>';
             kpiStatus.innerHTML = '<span class="h-2 w-2 rounded-full bg-rose-500"></span><span class="text-rose-400">Error HTTP</span>';
-            term.innerHTML += `\n<span class="text-rose-400 font-bold font-mono">Error de red o comunicación: ${err.message}</span>\n`;
+            term.innerHTML += `\n<span class="text-rose-400 font-bold font-mono">Error de red o comunicación: ${escapeHtml(err && err.message ? err.message : 'Error desconocido')}</span>\n`;
             term.scrollTop = term.scrollHeight;
         });
     }
 
     function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
         const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-        return text.replace(/[&<>"']/g, m => map[m]);
+        return String(text).replace(/[&<>"']/g, m => map[m]);
     }
 
     function copiarSalidaTerminal() {

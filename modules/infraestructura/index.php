@@ -583,8 +583,9 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <!-- Acciones -->
                                     <td class="py-3.5 px-4 text-center">
                                         <div class="flex items-center justify-center gap-2">
-                                            <?php if (!empty($d['url_gestion'])): ?>
-                                                <a href="<?= htmlspecialchars($d['url_gestion']) ?>" target="_blank" title="Abrir Web UI" class="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition">
+                                            <?php $safeUrlGestion = safe_url($d['url_gestion'] ?? ''); ?>
+                                            <?php if ($safeUrlGestion !== ''): ?>
+                                                <a href="<?= htmlspecialchars($safeUrlGestion, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Abrir Web UI" class="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition">
                                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                                 </a>
                                             <?php endif; ?>
@@ -1840,27 +1841,28 @@ function verDetalleSubred(sub) {
                 </tr>
             `;
         } else {
+            const esc = (v) => (typeof window.escapeHtml === 'function') ? window.escapeHtml(v) : String(v ?? '');
             tbody.innerHTML = devices.map(d => `
                 <tr class="hover:bg-slate-50 transition">
                     <td class="p-3 font-mono font-bold text-slate-800">
                         <span class="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
-                            ${d.ip}
-                            <button type="button" onclick="copiarAlPortapapeles('${d.ip}', this)" class="text-slate-400 hover:text-blue-600 transition" title="Copiar IP">
+                            ${esc(d.ip)}
+                            <button type="button" data-action="copy-text" data-text="${esc(d.ip)}" class="text-slate-400 hover:text-blue-600 transition" title="Copiar IP">
                                 <i class="fa-regular fa-copy text-[10px]"></i>
                             </button>
                         </span>
                     </td>
-                    <td class="p-3 font-bold text-slate-700">${d.nombre}</td>
+                    <td class="p-3 font-bold text-slate-700">${esc(d.nombre)}</td>
                     <td class="p-3 text-slate-600">
                         <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${d.fuente === 'infra' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">
-                            ${d.tipo}
+                            ${esc(d.tipo)}
                         </span>
                     </td>
-                    <td class="p-3 text-slate-600">${d.marca || ''} ${d.modelo || ''}</td>
-                    <td class="p-3 font-mono text-[11px] text-slate-500">${d.serie_mac || 'N/A'}</td>
+                    <td class="p-3 text-slate-600">${esc(d.marca || '')} ${esc(d.modelo || '')}</td>
+                    <td class="p-3 font-mono text-[11px] text-slate-500">${esc(d.serie_mac || 'N/A')}</td>
                     <td class="p-3">
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.estado === 'Operativo' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">
-                            ${d.estado || 'Activo'}
+                            ${esc(d.estado || 'Activo')}
                         </span>
                     </td>
                 </tr>

@@ -356,9 +356,10 @@ require_once __DIR__ . '/../../includes/header.php';
                                     </td>
 
                                     <td class="py-3.5 px-4 font-mono text-slate-600">
-                                        <?php if (!empty($cw['url_acceso'])): ?>
-                                            <a href="<?= htmlspecialchars($cw['url_acceso']) ?>" target="_blank" class="text-cyan-600 hover:underline flex items-center gap-1">
-                                                <?= htmlspecialchars(mb_strimwidth($cw['url_acceso'], 0, 30, '...')) ?>
+                                        <?php $safeUrlAcceso = safe_url($cw['url_acceso'] ?? ''); ?>
+                                        <?php if ($safeUrlAcceso !== ''): ?>
+                                            <a href="<?= htmlspecialchars($safeUrlAcceso, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="text-cyan-600 hover:underline flex items-center gap-1">
+                                                <?= htmlspecialchars(mb_strimwidth($safeUrlAcceso, 0, 30, '...'), ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>
                                                 <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
                                             </a>
                                         <?php else: ?>

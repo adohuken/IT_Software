@@ -315,3 +315,33 @@ function validate_csv_upload(?array $file, bool $allowXlsx = false, int $maxByte
 
     return null;
 }
+
+/**
+ * Valida y sanitiza URLs externas para prevenir Stored XSS vía esquemas javascript:/data:/vbscript:.
+ * Solo permite URLs con esquema http:// o https://.
+ */
+function safe_url(?string $url): string {
+    $url = trim((string) $url);
+    if ($url === '') {
+        return '';
+    }
+    // Eliminar caracteres de control que navegadores pueden ignorar antes de "javascript:"
+    $clean = preg_replace('/[\x00-\x1F\x7F]+/', '', $url);
+    if ($clean === null || $clean === '') {
+        return '';
+    }
+    $scheme = strtolower((string) parse_url($clean, PHP_URL_SCHEME));
+    if ($scheme === '') {
+        // Si el usuario guardó un dominio/IP sin esquema y sin ":", anteponer https://
+        if (strpos($clean, ':') === false && preg_match('/^[a-zA-Z0-9.-]+(\/.*)?$/', $clean)) {
+            $clean = 'https://' . $clean;
+            $scheme = 'https';
+        } else {
+            return '';
+        }
+    }
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        return '';
+    }
+    return $clean;
+}

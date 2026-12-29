@@ -149,6 +149,21 @@
 })();
 
 /**
+ * Helper global para escapar texto antes de insertarlo en HTML (prevención DOM XSS)
+ */
+if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function (str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    };
+}
+
+/**
  * Delegador Global de Eventos [data-action] (Zero inline onclick con PHP -> CSP-ready)
  */
 (function () {
