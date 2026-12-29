@@ -97,6 +97,7 @@ try {
     }
 
     if ($accion === 'eliminar') {
+        require_admin();
         $id = (int) ($_POST['id'] ?? 0);
         if ($id <= 0) {
             $_SESSION['flash_error'] = 'ID de registro no válido.';

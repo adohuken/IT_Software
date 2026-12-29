@@ -461,6 +461,7 @@ try {
 
         // 2. Dar de baja a un empleado y liberar sus activos vinculados (Exclusivo POST + CSRF)
         if ($action === 'baja') {
+            require_admin();
             $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 $_SESSION['flash_error'] = "Identificador de colaborador inválido.";

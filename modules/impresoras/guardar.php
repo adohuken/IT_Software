@@ -99,6 +99,7 @@ try {
 
     // 2. ELIMINAR IMPRESORA (POST + CSRF)
     if ($action === 'delete_impresora') {
+        require_admin();
         $impresora_id = (int) ($_POST['id'] ?? 0);
         if ($impresora_id <= 0) {
             $_SESSION['flash_error'] = 'ID de impresora no válido.';

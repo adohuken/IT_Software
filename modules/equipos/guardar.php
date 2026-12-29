@@ -605,6 +605,7 @@ try {
 
         // 4. Dar de Baja un Equipo (POST + CSRF)
         if ($action === 'baja') {
+            require_admin();
             $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 $_SESSION['flash_error'] = 'ID de equipo no válido.';

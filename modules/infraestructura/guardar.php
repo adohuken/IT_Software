@@ -113,6 +113,7 @@ if ($action === 'save_dispositivo' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // 2. ELIMINAR DISPOSITIVO DE RED
 // ==========================================
 if ($action === 'delete_dispositivo') {
+    require_admin();
     $dev_id = (int) ($_POST['id'] ?? 0);
     try {
         if ($dev_id > 0) {
@@ -388,6 +389,7 @@ if ($action === 'save_subred' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete_subred') {
+    require_admin();
     $subred_id = (int) ($_POST['id'] ?? 0);
     try {
         if ($subred_id > 0) {
@@ -488,6 +490,7 @@ if ($action === 'save_wifi' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'delete_wifi') {
+    require_admin();
     $wifi_id = (int) ($_POST['id'] ?? 0);
     try {
         if ($wifi_id > 0) {

@@ -162,6 +162,7 @@ try {
 
         // 3. ELIMINAR ENLACE (POST + CSRF)
         if ($action === 'eliminar') {
+            require_admin();
             $id = (int) ($_POST['id'] ?? 0);
             if ($id <= 0) {
                 responder(false, 'ID de enlace inválido.', [], $isAjax);

@@ -630,6 +630,7 @@ try {
 
         // 3. Eliminar Cuenta M365
         if ($action === 'delete_m365') {
+            require_admin();
             $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
             if ($id > 0) {
                 $stmt = $db->prepare("DELETE FROM cuentas_m365 WHERE id = ?");
@@ -642,6 +643,7 @@ try {
 
         // 4. Eliminar Tenant
         if ($action === 'delete_tenant') {
+            require_admin();
             $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
             if ($id > 0) {
                 $stmt = $db->prepare("DELETE FROM tenants WHERE id = ?");
