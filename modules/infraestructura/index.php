@@ -512,7 +512,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             <span class="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200 inline-flex items-center gap-1">
                                                 <i class="fa-solid fa-server text-[10px]"></i> <?= htmlspecialchars($d['ip_direccion']) ?>
                                             </span>
-                                            <button onclick="navigator.clipboard.writeText('<?= htmlspecialchars($d['ip_direccion']) ?>')" title="Copiar IP" class="text-slate-400 hover:text-blue-600 transition">
+                                            <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($d['ip_direccion'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" title="Copiar IP" class="text-slate-400 hover:text-blue-600 transition">
                                                 <i class="fa-regular fa-copy"></i>
                                             </button>
                                         </div>
@@ -562,7 +562,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                         <span class="text-slate-400">Pass:</span>
                                                         <span id="pass_dev_<?= $d['id'] ?>" class="font-mono text-slate-800 font-bold hidden" data-tipo="infraestructura" data-id="<?= (int)$d['id'] ?>">••••••••</span>
                                                         <span id="pass_mask_<?= $d['id'] ?>" class="font-mono text-slate-400">••••••••</span>
-                                                        <button type="button" onclick="togglePassInfra('pass_dev_<?= $d['id'] ?>', 'pass_mask_<?= $d['id'] ?>', 'infraestructura', <?= (int)$d['id'] ?>, this)" class="text-slate-400 hover:text-blue-600 text-[10px] ml-1">
+                                                        <button type="button" data-action="toggle-pass-infra" data-plain-id="pass_dev_<?= (int)$d['id'] ?>" data-mask-id="pass_mask_<?= (int)$d['id'] ?>" data-tipo="infraestructura" data-id="<?= (int)$d['id'] ?>" class="text-slate-400 hover:text-blue-600 text-[10px] ml-1">
                                                             <i class="fa-solid fa-eye"></i>
                                                         </button>
                                                     </div>
@@ -588,7 +588,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                                 </a>
                                             <?php endif; ?>
-                                            <button onclick='editarDispositivo(<?= json_encode($d, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' title="Editar Dispositivo" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                                            <button type="button" data-action="call-json" data-fn="editarDispositivo" data-payload='<?= json_encode($d, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' title="Editar Dispositivo" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
                                                 <i class="fa-solid fa-pen"></i>
                                             </button>
                                             <form method="POST" action="guardar.php"
@@ -761,7 +761,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <!-- Segmento CIDR con botón copiar -->
                                     <div class="flex items-center gap-1 bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 px-2 py-1 rounded-xl transition shrink-0" title="Copiar Segmento CIDR">
                                         <code class="text-xs font-mono font-bold text-slate-800"><?= htmlspecialchars($sub['segmento_cidr']) ?></code>
-                                        <button type="button" onclick="copiarAlPortapapeles('<?= htmlspecialchars($sub['segmento_cidr']) ?>', this)" class="text-slate-400 hover:text-emerald-600 transition p-0.5">
+                                        <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($sub['segmento_cidr'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" class="text-slate-400 hover:text-emerald-600 transition p-0.5">
                                             <i class="fa-regular fa-copy text-xs"></i>
                                         </button>
                                     </div>
@@ -774,7 +774,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <span class="text-slate-400 font-sans font-medium">Gateway:</span>
                                     <div class="flex items-center gap-1">
                                         <strong class="text-slate-800 font-bold"><?= htmlspecialchars($sub['gateway']) ?></strong>
-                                        <button type="button" onclick="copiarAlPortapapeles('<?= htmlspecialchars($sub['gateway']) ?>', this)" class="text-slate-400 hover:text-blue-600 transition p-0.5" title="Copiar Gateway">
+                                        <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($sub['gateway'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" class="text-slate-400 hover:text-blue-600 transition p-0.5" title="Copiar Gateway">
                                             <i class="fa-regular fa-copy text-[11px]"></i>
                                         </button>
                                     </div>
@@ -834,14 +834,18 @@ require_once __DIR__ . '/../../includes/header.php';
                             <!-- Acciones de la Tarjeta -->
                             <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                                 <button type="button" 
-                                        onclick='verDetalleSubred(<?= json_encode($sub, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' 
+                                        data-action="call-json"
+                                        data-fn="verDetalleSubred"
+                                        data-payload='<?= json_encode($sub, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
                                         class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs">
                                     <i class="fa-solid fa-list-check text-xs"></i>
                                     <span>Ver IPs & Equipos (<?= $sub['usadas'] ?>)</span>
                                 </button>
 
                                 <button type="button" 
-                                        onclick='editarSubred(<?= json_encode($sub, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' 
+                                        data-action="call-json"
+                                        data-fn="editarSubred"
+                                        data-payload='<?= json_encode($sub, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' 
                                         class="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition" 
                                         title="Editar Subred">
                                     <i class="fa-solid fa-pen-to-square text-xs"></i>
@@ -1084,8 +1088,9 @@ require_once __DIR__ . '/../../includes/header.php';
                                         <div class="flex items-center gap-1 border-l border-slate-200 pl-1.5 ml-1">
                                             <!-- Ver / Ocultar Contraseña -->
                                             <button type="button" 
-                                                    onclick="toggleWifiPassSafe(<?= (int)$rw['id'] ?>, this)" 
-                                                    id="btn_eye_<?= $rw['id'] ?>"
+                                                    data-action="toggle-wifi-pass"
+                                                    data-id="<?= (int)$rw['id'] ?>"
+                                                    id="btn_eye_<?= (int)$rw['id'] ?>"
                                                     class="text-slate-400 hover:text-slate-700 p-1 rounded-md transition" 
                                                     title="Mostrar / Ocultar Contraseña">
                                                 <i class="fa-regular fa-eye text-xs"></i>
@@ -1093,7 +1098,8 @@ require_once __DIR__ . '/../../includes/header.php';
                                             
                                             <!-- Copiar Contraseña -->
                                             <button type="button" 
-                                                    onclick="copiarWifiPassSafe(<?= (int)$rw['id'] ?>, this)" 
+                                                    data-action="copy-wifi-pass"
+                                                    data-id="<?= (int)$rw['id'] ?>" 
                                                     class="text-slate-400 hover:text-indigo-600 p-1 rounded-md transition" 
                                                     title="Copiar Contraseña">
                                                 <i class="fa-regular fa-copy text-xs"></i>
@@ -1141,7 +1147,12 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <div class="flex items-center justify-end gap-1.5">
                                         <!-- Generar QR para Conectar -->
                                         <button type="button" 
-                                                onclick="mostrarQrWifi('<?= addslashes($rw['ssid']) ?>', '<?= addslashes($rw['pass_plain']) ?>', '<?= addslashes($rw['tipo_red']) ?>', '<?= addslashes($rw['seguridad']) ?>', '<?= addslashes($rw['sucursal_nombre']) ?>')" 
+                                                data-action="show-qr-wifi"
+                                                data-id="<?= (int) $rw['id'] ?>"
+                                                data-ssid="<?= htmlspecialchars($rw['ssid'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                data-tipo="<?= htmlspecialchars($rw['tipo_red'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                data-seguridad="<?= htmlspecialchars($rw['seguridad'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                data-sede="<?= htmlspecialchars($rw['sucursal_nombre'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                 class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 border border-slate-200 transition" 
                                                 title="Código QR para Conectar Celular">
                                             <i class="fa-solid fa-qrcode text-xs"></i>
@@ -1149,7 +1160,9 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                         <!-- Editar -->
                                         <button type="button" 
-                                                onclick='abrirModalWifi(<?= json_encode($rw, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' 
+                                                data-action="call-json"
+                                                data-fn="abrirModalWifi"
+                                                data-payload='<?= json_encode($rw, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' 
                                                 class="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition" 
                                                 title="Editar Red Wi-Fi">
                                             <i class="fa-solid fa-pen-to-square text-xs"></i>
@@ -2075,6 +2088,27 @@ function generarPasswordWifi() {
     document.getElementById('wifi_pass').value = res;
 }
 
+async function mostrarQrWifiSafe(id, ssid, tipo, seguridad, sede) {
+    let pass = '';
+    const plainEl = document.getElementById('pass_plain_' + id);
+    if (plainEl && plainEl.dataset.loaded === 'true') {
+        pass = plainEl.innerText;
+    } else if (id) {
+        const revealed = await revealPasswordInfra('wifi', id);
+        if (revealed !== null) {
+            pass = revealed;
+            if (plainEl) {
+                plainEl.innerText = revealed;
+                plainEl.dataset.loaded = 'true';
+            }
+        } else {
+            mostrarToast('No se pudo obtener la contraseña de esta red Wi-Fi.', 'error');
+            return;
+        }
+    }
+    mostrarQrWifi(ssid, pass, tipo, seguridad, sede);
+}
+
 function mostrarQrWifi(ssid, pass, tipo, seguridad, sede) {
     document.getElementById('qrSsid').innerText = ssid;
     document.getElementById('qrTipo').innerText = tipo;
@@ -2090,7 +2124,7 @@ function mostrarQrWifi(ssid, pass, tipo, seguridad, sede) {
     const btnCopiar = document.getElementById('btnCopiarQrPass');
     if (btnCopiar) {
         btnCopiar.onclick = function() {
-            copiarPassWifi(pass, this);
+            copiarAlPortapapeles(pass, this);
         };
     }
     

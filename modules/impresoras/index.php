@@ -323,7 +323,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             <span class="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                                 <?= htmlspecialchars($imp['ip_direccion']) ?>
                                             </span>
-                                            <button type="button" onclick="copiarTexto('<?= htmlspecialchars($imp['ip_direccion']) ?>', this)" class="text-slate-400 hover:text-blue-600 transition" title="Copiar IP">
+                                            <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($imp['ip_direccion'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" class="text-slate-400 hover:text-blue-600 transition" title="Copiar IP">
                                                 <i class="fa-regular fa-copy text-[10px]"></i>
                                             </button>
                                             <a href="http://<?= htmlspecialchars($imp['ip_direccion']) ?>" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 transition" title="Abrir Consola Web de la Impresora">
@@ -342,7 +342,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
                                                 <i class="fa-regular fa-user text-slate-400 text-[10px]"></i>
                                                 <span class="font-mono"><?= htmlspecialchars($imp['usuario_admin']) ?></span>
-                                                <button type="button" onclick="copiarTexto('<?= htmlspecialchars($imp['usuario_admin']) ?>', this)" class="text-slate-400 hover:text-blue-600 text-[10px] ml-0.5" title="Copiar Usuario">
+                                                <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($imp['usuario_admin'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" class="text-slate-400 hover:text-blue-600 text-[10px] ml-0.5" title="Copiar Usuario">
                                                     <i class="fa-regular fa-copy"></i>
                                                 </button>
                                             </div>
@@ -352,10 +352,10 @@ require_once __DIR__ . '/../../includes/header.php';
                                             <div class="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg text-xs">
                                                 <span id="imp_pass_masked_<?= $imp['id'] ?>" class="font-mono font-bold text-slate-600">••••••••</span>
                                                 <span id="imp_pass_plain_<?= $imp['id'] ?>" class="font-mono font-bold text-indigo-900 hidden" data-tipo="impresora" data-id="<?= (int)$imp['id'] ?>">••••••••</span>
-                                                <button type="button" onclick="togglePassImpSafe(<?= (int)$imp['id'] ?>, this)" id="btn_eye_imp_<?= $imp['id'] ?>" class="text-slate-400 hover:text-slate-700 p-0.5" title="Mostrar/Ocultar">
+                                                <button type="button" data-action="toggle-pass-imp" data-id="<?= (int)$imp['id'] ?>" id="btn_eye_imp_<?= (int)$imp['id'] ?>" class="text-slate-400 hover:text-slate-700 p-0.5" title="Mostrar/Ocultar">
                                                     <i class="fa-regular fa-eye text-xs"></i>
                                                 </button>
-                                                <button type="button" onclick="copiarPassImpSafe(<?= (int)$imp['id'] ?>, this)" class="text-slate-400 hover:text-indigo-600 p-0.5" title="Copiar Clave">
+                                                <button type="button" data-action="copy-pass-imp" data-id="<?= (int)$imp['id'] ?>" class="text-slate-400 hover:text-indigo-600 p-0.5" title="Copiar Clave">
                                                     <i class="fa-regular fa-copy text-xs"></i>
                                                 </button>
                                             </div>
@@ -403,7 +403,9 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                     <!-- Editar -->
                                     <button type="button" 
-                                            onclick='abrirModalImpresora(<?= json_encode($imp, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' 
+                                            data-action="call-json"
+                                            data-fn="abrirModalImpresora"
+                                            data-payload='<?= json_encode($imp, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' 
                                             class="p-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition" 
                                             title="Editar Impresora">
                                         <i class="fa-solid fa-pen-to-square text-xs"></i>

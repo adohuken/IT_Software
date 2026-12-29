@@ -156,7 +156,7 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
             <?php foreach ($empresas as $emp): 
                 $cant_emp_sucs = count(array_filter($sucursales, fn($s) => $s['empresa_id'] == $emp['id']));
             ?>
-                <button type="button" onclick="filtrarPorEmpresa('<?= htmlspecialchars($emp['nombre']) ?>', this)" 
+                <button type="button" data-action="filter-empresa-suc" data-empresa="<?= htmlspecialchars($emp['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" 
                     class="btn-filtro-emp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5">
                     <span><?= htmlspecialchars($emp['nombre']) ?></span>
                     <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-bold font-mono"><?= $cant_emp_sucs ?></span>
@@ -262,7 +262,9 @@ function obtenerBanderaSede($sucursalNombre, $ubicacion) {
                                 <td class="py-3.5 px-4 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
                                         <button type="button"
-                                            onclick='abrirEditarSucursal(<?= json_encode($s, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
+                                            data-action="call-json"
+                                            data-fn="abrirEditarSucursal"
+                                            data-payload='<?= json_encode($s, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
                                             class="h-8 w-8 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 border border-slate-200 hover:border-emerald-200 flex items-center justify-center transition"
                                             title="Editar Sucursal">
                                             <i class="fa-solid fa-pen-to-square text-xs"></i>

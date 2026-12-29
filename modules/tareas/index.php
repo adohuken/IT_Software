@@ -337,7 +337,9 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
                                 data-estado="<?= htmlspecialchars($estado, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                 data-prioridad="<?= htmlspecialchars($prioridad, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                 data-categoria="<?= htmlspecialchars($categoria, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
-                                onclick='verDetalleTarea(<?= $tareaJson ?>)'>
+                                data-action="call-json"
+                                data-fn="verDetalleTarea"
+                                data-payload='<?= $tareaJson ?>'>
 
                                 <!-- 1. Tarea / Categoría -->
                                 <td class="py-4 px-6 max-w-sm">
@@ -410,7 +412,10 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
                                     <div class="inline-flex items-center justify-end gap-1.5">
                                         <?php if ($estado === 'Completada'): ?>
                                             <button type="button"
-                                                onclick="cambiarEstadoTarea(<?= (int) $t['id'] ?>, 'Pendiente')"
+                                                data-action="cambiar-estado-tarea"
+                                                data-stop-propagation="1"
+                                                data-id="<?= (int) $t['id'] ?>"
+                                                data-estado="Pendiente"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-600 hover:text-amber-700 border border-slate-200 hover:border-amber-200 text-[11px] font-semibold transition"
                                                 title="Reabrir tarea">
                                                 <i class="fa-solid fa-rotate-left text-[10px]"></i>
@@ -419,7 +424,10 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
                                         <?php else: ?>
                                             <?php if ($estado === 'Pendiente' || $estado === 'Vencida'): ?>
                                                 <button type="button"
-                                                    onclick="cambiarEstadoTarea(<?= (int) $t['id'] ?>, 'En Progreso')"
+                                                    data-action="cambiar-estado-tarea"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $t['id'] ?>"
+                                                    data-estado="En Progreso"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-[11px] font-semibold transition"
                                                     title="Iniciar tarea">
                                                     <i class="fa-solid fa-play text-[9px]"></i>
@@ -427,7 +435,10 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
                                                 </button>
                                             <?php endif; ?>
                                             <button type="button"
-                                                onclick="cambiarEstadoTarea(<?= (int) $t['id'] ?>, 'Completada')"
+                                                data-action="cambiar-estado-tarea"
+                                                data-stop-propagation="1"
+                                                data-id="<?= (int) $t['id'] ?>"
+                                                data-estado="Completada"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold transition"
                                                 title="Marcar como completada">
                                                 <i class="fa-solid fa-check text-[10px]"></i>
@@ -437,7 +448,10 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
 
                                         <!-- Editar -->
                                         <button type="button"
-                                            onclick='abrirEditarTarea(<?= $tareaJson ?>)'
+                                            data-action="call-json"
+                                            data-stop-propagation="1"
+                                            data-fn="abrirEditarTarea"
+                                            data-payload='<?= $tareaJson ?>'
                                             class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-colors"
                                             title="Editar tarea">
                                             <i class="fa-solid fa-pen text-xs"></i>
@@ -445,7 +459,10 @@ $manana_ymd = date('Y-m-d', strtotime('+1 day'));
 
                                         <!-- Eliminar (SweetAlert2 + POST + CSRF) -->
                                         <button type="button"
-                                            onclick="confirmarEliminarTarea(<?= (int) $t['id'] ?>, <?= json_encode($t['titulo'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)"
+                                            data-action="confirm-delete-tarea"
+                                            data-stop-propagation="1"
+                                            data-id="<?= (int) $t['id'] ?>"
+                                            data-titulo="<?= htmlspecialchars($t['titulo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                             class="p-2 rounded-lg text-rose-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
                                             title="Eliminar tarea">
                                             <i class="fa-regular fa-trash-can text-xs"></i>

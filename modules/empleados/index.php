@@ -259,7 +259,9 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                                 data-depto="<?= htmlspecialchars(strtolower($emp['departamento'] ?? '')) ?>"
                                 data-equipos="<?= (int) $emp['cant_equipos'] ?>"
                                 data-m365="<?= !empty($emp['correo_m365']) ? 'true' : 'false' ?>"
-                                onclick='verFicha360(<?= $empJson ?>)'>
+                                data-action="call-json"
+                                data-fn="verFicha360"
+                                data-payload='<?= $empJson ?>'>
                                 <td
                                     class="py-3.5 px-4 font-semibold text-slate-800 group-hover:text-blue-600 transition flex items-center gap-2.5">
                                     <div
@@ -311,21 +313,29 @@ $list_deptos = $db->query("SELECT DISTINCT departamento FROM empleados WHERE dep
                                     <div class="flex items-center justify-center gap-1.5" onclick="event.stopPropagation();">
                                         <!-- Ver Ficha 360° Integral -->
                                         <button type="button"
-                                            onclick='event.stopPropagation(); verFicha360(<?= $empJson ?>)'
+                                            data-action="call-json"
+                                            data-stop-propagation="1"
+                                            data-fn="verFicha360"
+                                            data-payload='<?= $empJson ?>'
                                             class="h-8 w-8 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200/70 hover:border-blue-200 flex items-center justify-center text-slate-500 hover:text-blue-600 transition"
                                             title="Ficha 360° Integral">
                                             <i class="fa-solid fa-id-card text-xs"></i>
                                         </button>
                                         <!-- Editar Empleado -->
                                         <button type="button"
-                                            onclick='event.stopPropagation(); abrirEditarEmpleado(<?= $empJson ?>)'
+                                            data-action="call-json"
+                                            data-stop-propagation="1"
+                                            data-fn="abrirEditarEmpleado"
+                                            data-payload='<?= $empJson ?>'
                                             class="h-8 w-8 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center justify-center text-slate-500 hover:text-slate-800 transition"
                                             title="Editar Colaborador">
                                             <i class="fa-solid fa-pen text-xs"></i>
                                         </button>
                                         <!-- Dar de Baja -->
                                         <button type="button"
-                                            onclick="event.stopPropagation(); confirmarBajaEmpleado(<?= (int) $emp['id'] ?>)"
+                                            data-action="confirm-baja-empleado"
+                                            data-stop-propagation="1"
+                                            data-id="<?= (int) $emp['id'] ?>"
                                             class="h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200/80 flex items-center justify-center text-rose-600 hover:text-rose-700 transition"
                                             title="Dar de Baja Colaborador">
                                             <i class="fa-solid fa-user-minus text-xs"></i>

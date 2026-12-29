@@ -552,7 +552,8 @@ require_once __DIR__ . '/includes/header.php';
                             $urlInventarioSede = BASE_URL . 'modules/equipos/index.php?sucursal_id=' . (int) $sede['id'];
                         ?>
                         <tr class="bg-white hover:bg-slate-50 transition-colors cursor-pointer"
-                            onclick="window.location.href='<?= htmlspecialchars($urlInventarioSede, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>'">
+                            data-action="navigate"
+                            data-url="<?= htmlspecialchars($urlInventarioSede, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>">
                             <!-- 1. Empresa / Sucursal -->
                             <td class="py-4 px-6">
                                 <div class="flex items-center gap-3">

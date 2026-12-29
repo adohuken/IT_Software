@@ -514,7 +514,7 @@ if (isset($_SESSION['user_nombre'])) {
                             ?>
                                 <?php if ($has_subitems): ?>
                                     <div class="space-y-1">
-                                        <button type="button" onclick="toggleSubmenu('submenu-<?= $key ?>')"
+                                        <button type="button" data-action="toggle-submenu" data-target="submenu-<?= htmlspecialchars((string)$key, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                 title="<?= htmlspecialchars($item['label']) ?>"
                                                 class="sidebar-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs transition duration-150 <?= $is_active ? 'bg-slate-800/90 text-white font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200' ?>">
                                             <div class="sidebar-item-inner flex items-center gap-3 min-w-0">

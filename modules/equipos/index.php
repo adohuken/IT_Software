@@ -612,7 +612,9 @@ if ($ver_historial_id > 0) {
                                 $badge = 'bg-rose-500/10 text-rose-500 border border-rose-500/20';
                             ?>
                             <tr class="hover:bg-cyan-50/60 cursor-pointer transition border-b border-slate-100 group"
-                                onclick='verDetalleEquipo(<?= json_encode($eq, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'>
+                                data-action="call-json"
+                                data-fn="verDetalleEquipo"
+                                data-payload='<?= json_encode($eq, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'>
                                 <!-- # Numeración -->
                                 <td
                                     class="py-3.5 px-3 text-center text-xs font-mono font-bold text-slate-400 group-hover:text-cyan-600">
@@ -758,45 +760,64 @@ if ($ver_historial_id > 0) {
 
                                             <?php if ($eq['estado'] === 'Disponible'): ?>
                                                 <!-- Asignar Hardware -->
-                                                <button
-                                                    onclick="event.stopPropagation(); abrirAsignar('<?= $eq['id'] ?>', '<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo']) ?>')"
+                                                <button type="button"
+                                                    data-action="abrir-asignar"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $eq['id'] ?>"
+                                                    data-label="<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                     class="h-8 w-8 rounded-lg hover:bg-emerald-50 text-emerald-600 flex items-center justify-center transition"
                                                     title="Asignar a Colaborador">
                                                     <i class="fa-solid fa-user-plus text-xs"></i>
                                                 </button>
                                                 <!-- Enviar a Mantenimiento -->
-                                                <button
-                                                    onclick="event.stopPropagation(); abrirCambiarEstado('<?= $eq['id'] ?>', '<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo']) ?>', 'Mantenimiento')"
+                                                <button type="button"
+                                                    data-action="abrir-cambiar-estado"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $eq['id'] ?>"
+                                                    data-label="<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-estado="Mantenimiento"
                                                     class="h-8 w-8 rounded-lg hover:bg-amber-50 text-slate-400 hover:text-amber-600 flex items-center justify-center transition"
                                                     title="Enviar a Mantenimiento">
                                                     <i class="fa-solid fa-wrench text-xs"></i>
                                                 </button>
                                             <?php elseif ($eq['estado'] === 'Asignado'): ?>
                                                 <!-- Imprimir Constancia -->
-                                                <a href="imprimir_asignacion.php?id=<?= $eq['asignacion_id'] ?>"
+                                                <a href="imprimir_asignacion.php?id=<?= (int) $eq['asignacion_id'] ?>"
                                                     onclick="event.stopPropagation();"
                                                     class="h-8 w-8 rounded-lg hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 flex items-center justify-center transition"
                                                     title="Imprimir Constancia">
                                                     <i class="fa-solid fa-print text-xs"></i>
                                                 </a>
                                                 <!-- Retornar / Devolver Hardware -->
-                                                <button
-                                                    onclick="event.stopPropagation(); abrirDevolver('<?= $eq['id'] ?>', '<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo']) ?>', '<?= $eq['asignacion_id'] ?>')"
+                                                <button type="button"
+                                                    data-action="abrir-devolver"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $eq['id'] ?>"
+                                                    data-label="<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-asignacion-id="<?= (int) $eq['asignacion_id'] ?>"
                                                     class="h-8 w-8 rounded-lg hover:bg-amber-50 text-slate-500 hover:text-amber-600 flex items-center justify-center transition"
                                                     title="Registrar Devolución a Stock">
                                                     <i class="fa-solid fa-arrow-rotate-left text-xs"></i>
                                                 </button>
                                                 <!-- Enviar a Mantenimiento -->
-                                                <button
-                                                    onclick="event.stopPropagation(); abrirCambiarEstado('<?= $eq['id'] ?>', '<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo']) ?>', 'Mantenimiento')"
+                                                <button type="button"
+                                                    data-action="abrir-cambiar-estado"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $eq['id'] ?>"
+                                                    data-label="<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-estado="Mantenimiento"
                                                     class="h-8 w-8 rounded-lg hover:bg-amber-50 text-slate-400 hover:text-amber-600 flex items-center justify-center transition"
                                                     title="Enviar a Mantenimiento">
                                                     <i class="fa-solid fa-wrench text-xs"></i>
                                                 </button>
                                             <?php elseif ($eq['estado'] === 'Mantenimiento'): ?>
                                                 <!-- Reincorporar a Stock -->
-                                                <button
-                                                    onclick="event.stopPropagation(); abrirCambiarEstado('<?= $eq['id'] ?>', '<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo']) ?>', 'Disponible')"
+                                                <button type="button"
+                                                    data-action="abrir-cambiar-estado"
+                                                    data-stop-propagation="1"
+                                                    data-id="<?= (int) $eq['id'] ?>"
+                                                    data-label="<?= htmlspecialchars($eq['marca'] . ' ' . $eq['modelo'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-estado="Disponible"
                                                     class="h-8 w-8 rounded-lg hover:bg-emerald-50 text-emerald-600 flex items-center justify-center transition"
                                                     title="Finalizar Mantenimiento y Regresar a Stock">
                                                     <i class="fa-solid fa-circle-check text-xs"></i>
@@ -805,7 +826,10 @@ if ($ver_historial_id > 0) {
                                         <?php endif; ?>
 
                                         <!-- Eliminar / Dar de Baja -->
-                                        <button onclick="event.stopPropagation(); confirmarBaja('<?= $eq['id'] ?>')"
+                                        <button type="button"
+                                            data-action="confirmar-baja-equipo"
+                                            data-stop-propagation="1"
+                                            data-id="<?= (int) $eq['id'] ?>"
                                             class="h-8 w-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-500 transition"
                                             title="Dar de Baja">
                                             <i class="fa-regular fa-trash-can text-xs"></i>

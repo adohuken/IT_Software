@@ -147,3 +147,231 @@
     window.toggleSidebar = toggleSidebar;
     window.closeMobileSidebar = closeMobileSidebar;
 })();
+
+/**
+ * Delegador Global de Eventos [data-action] (Zero inline onclick con PHP -> CSP-ready)
+ */
+(function () {
+    if (window.__itActionDelegatorInit) return;
+    window.__itActionDelegatorInit = true;
+
+    document.addEventListener('click', function (e) {
+        const el = e.target.closest('[data-action]');
+        if (!el) return;
+
+        // Si el disparador es una fila <tr>, ignorar clics sobre controles interactivos hijos
+        if (el.tagName === 'TR' && e.target.closest('a, button, form, input, select, textarea, label')) {
+            return;
+        }
+
+        if (el.dataset.stopPropagation === '1') {
+            e.stopPropagation();
+        }
+
+        const action = el.dataset.action;
+
+        switch (action) {
+            case 'toggle-submenu':
+                if (typeof window.toggleSubmenu === 'function') {
+                    window.toggleSubmenu(el.dataset.target || '');
+                }
+                break;
+
+            case 'navigate':
+                if (el.dataset.url) {
+                    window.location.href = el.dataset.url;
+                }
+                break;
+
+            case 'call-json': {
+                const fnName = el.dataset.fn;
+                if (!fnName || typeof window[fnName] !== 'function') break;
+                try {
+                    const payload = JSON.parse(el.dataset.payload || '{}');
+                    window[fnName](payload);
+                } catch (err) {
+                    console.error('Error parseando data-payload para ' + fnName + ':', err);
+                }
+                break;
+            }
+
+            case 'copy-text': {
+                const text = el.dataset.text || '';
+                if (!text) break;
+                if (typeof window.copiarTextoAlPortapapeles === 'function') {
+                    window.copiarTextoAlPortapapeles(text, el);
+                } else if (typeof window.copiarAlPortapapeles === 'function') {
+                    window.copiarAlPortapapeles(text, el);
+                } else if (typeof window.copiarTexto === 'function') {
+                    window.copiarTexto(text, el);
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(function () {
+                        if (typeof window.showToast === 'function') {
+                            window.showToast('Copiado al portapapeles', 'success');
+                        }
+                    });
+                }
+                break;
+            }
+
+            case 'filter-empresa-suc':
+                if (typeof window.filtrarPorEmpresa === 'function') {
+                    window.filtrarPorEmpresa(el.dataset.empresa || '', el);
+                }
+                break;
+
+            case 'filter-empresa-isp':
+                if (typeof window.filtrarPorEmpresaISP === 'function') {
+                    window.filtrarPorEmpresaISP(el.dataset.empresa || '', el);
+                }
+                break;
+
+            case 'confirm-delete-url':
+                if (typeof window.confirmarEliminar === 'function') {
+                    window.confirmarEliminar(el.dataset.url || '', el.dataset.label || 'este registro');
+                }
+                break;
+
+            case 'confirm-baja-empleado':
+                if (typeof window.confirmarBajaEmpleado === 'function') {
+                    window.confirmarBajaEmpleado(Number(el.dataset.id));
+                }
+                break;
+
+            case 'abrir-asignar':
+                if (typeof window.abrirAsignar === 'function') {
+                    window.abrirAsignar(el.dataset.id || '', el.dataset.label || '');
+                }
+                break;
+
+            case 'abrir-cambiar-estado':
+                if (typeof window.abrirCambiarEstado === 'function') {
+                    window.abrirCambiarEstado(el.dataset.id || '', el.dataset.label || '', el.dataset.estado || '');
+                }
+                break;
+
+            case 'abrir-devolver':
+                if (typeof window.abrirDevolver === 'function') {
+                    window.abrirDevolver(el.dataset.id || '', el.dataset.label || '', el.dataset.asignacionId || '');
+                }
+                break;
+
+            case 'confirmar-baja-equipo':
+                if (typeof window.confirmarBaja === 'function') {
+                    window.confirmarBaja(el.dataset.id || '');
+                }
+                break;
+
+            case 'toggle-pass-imp':
+                if (typeof window.togglePassImpSafe === 'function') {
+                    window.togglePassImpSafe(Number(el.dataset.id), el);
+                }
+                break;
+
+            case 'copy-pass-imp':
+                if (typeof window.copiarPassImpSafe === 'function') {
+                    window.copiarPassImpSafe(Number(el.dataset.id), el);
+                }
+                break;
+
+            case 'toggle-pass-infra':
+                if (typeof window.togglePassInfra === 'function') {
+                    window.togglePassInfra(
+                        el.dataset.plainId || '',
+                        el.dataset.maskId || '',
+                        el.dataset.tipo || 'infraestructura',
+                        Number(el.dataset.id),
+                        el
+                    );
+                }
+                break;
+
+            case 'toggle-wifi-pass':
+                if (typeof window.toggleWifiPassSafe === 'function') {
+                    window.toggleWifiPassSafe(Number(el.dataset.id), el);
+                }
+                break;
+
+            case 'copy-wifi-pass':
+                if (typeof window.copiarWifiPassSafe === 'function') {
+                    window.copiarWifiPassSafe(Number(el.dataset.id), el);
+                }
+                break;
+
+            case 'show-qr-wifi':
+                if (typeof window.mostrarQrWifiSafe === 'function') {
+                    window.mostrarQrWifiSafe(
+                        Number(el.dataset.id),
+                        el.dataset.ssid || '',
+                        el.dataset.tipo || '',
+                        el.dataset.seguridad || '',
+                        el.dataset.sede || ''
+                    );
+                } else if (typeof window.mostrarQrWifi === 'function') {
+                    window.mostrarQrWifi(
+                        el.dataset.ssid || '',
+                        '',
+                        el.dataset.tipo || '',
+                        el.dataset.seguridad || '',
+                        el.dataset.sede || ''
+                    );
+                }
+                break;
+
+            case 'ping-tarjeta':
+                if (typeof window.lanzarPingDesdeTarjeta === 'function') {
+                    window.lanzarPingDesdeTarjeta(
+                        el.dataset.target || '',
+                        el.dataset.label || '',
+                        el.dataset.ip || '',
+                        el.dataset.gw || '',
+                        el.dataset.dns1 || '',
+                        el.dataset.dns2 || ''
+                    );
+                }
+                break;
+
+            case 'confirm-delete-enlace':
+                if (typeof window.confirmarEliminarEnlace === 'function') {
+                    window.confirmarEliminarEnlace(Number(el.dataset.id), el.dataset.label || '');
+                }
+                break;
+
+            case 'cambiar-estado-tarea':
+                if (typeof window.cambiarEstadoTarea === 'function') {
+                    window.cambiarEstadoTarea(Number(el.dataset.id), el.dataset.estado || '');
+                }
+                break;
+
+            case 'confirm-delete-tarea':
+                if (typeof window.confirmarEliminarTarea === 'function') {
+                    window.confirmarEliminarTarea(Number(el.dataset.id), el.dataset.titulo || '');
+                }
+                break;
+
+            case 'abrir-modal-nueva-web':
+                if (typeof window.abrirModalNuevaWeb === 'function') {
+                    window.abrirModalNuevaWeb(Number(el.dataset.id));
+                }
+                break;
+
+            case 'select-perfil-boveda':
+                if (typeof window.seleccionarPerfilBoveda === 'function') {
+                    window.seleccionarPerfilBoveda(el.dataset.perfil || 'all');
+                }
+                break;
+
+            case 'toggle-pass-web':
+                if (typeof window.togglePassVisibility === 'function') {
+                    window.togglePassVisibility(el.dataset.target || '', el);
+                }
+                break;
+
+            case 'copy-pass-web':
+                if (typeof window.copiarPassWebSafe === 'function') {
+                    window.copiarPassWebSafe(el.dataset.target || '', el);
+                }
+                break;
+        }
+    });
+})();

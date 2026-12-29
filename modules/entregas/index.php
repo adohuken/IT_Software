@@ -238,14 +238,14 @@ $total_entregados  = (int)$db->query("SELECT COUNT(*) FROM recepciones_equipos W
 
                                         <?php if ($rec['estado'] !== 'Entregado'): ?>
                                             <!-- Registrar Entrega -->
-                                            <button onclick='openModalEntregar(<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="h-8 px-3 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition flex items-center gap-1.5 text-[11px] font-bold shadow-sm" title="Registrar Entrega de Equipo">
+                                            <button type="button" data-action="call-json" data-fn="openModalEntregar" data-payload='<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' class="h-8 px-3 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition flex items-center gap-1.5 text-[11px] font-bold shadow-sm" title="Registrar Entrega de Equipo">
                                                 <i class="fa-solid fa-handshake"></i>
                                                 <span>Entregar</span>
                                             </button>
                                         <?php endif; ?>
 
                                         <!-- Editar -->
-                                        <button onclick='openModalEditar(<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center justify-center text-xs" title="Editar Registro">
+                                        <button type="button" data-action="call-json" data-fn="openModalEditar" data-payload='<?= json_encode($rec, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' class="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center justify-center text-xs" title="Editar Registro">
                                             <i class="fa-solid fa-pen"></i>
                                         </button>
 

@@ -179,12 +179,12 @@ require_once __DIR__ . '/../../includes/header.php';
                             <a href="?tab=boveda&user_it=<?= (int) $user['id'] ?>" class="px-2.5 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-bold transition flex items-center gap-1 text-xs" title="Ver credenciales de este integrante">
                                 <i class="fa-solid fa-vault"></i> Bóveda
                             </a>
-                            <button type="button" onclick="abrirModalNuevaWeb(<?= (int) $user['id'] ?>)" class="p-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-600 hover:text-white text-cyan-700 transition" title="Asignar nueva credencial a <?= htmlspecialchars($user['nombre']) ?>">
+                            <button type="button" data-action="abrir-modal-nueva-web" data-id="<?= (int) $user['id'] ?>" class="p-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-600 hover:text-white text-cyan-700 transition" title="Asignar nueva credencial a <?= htmlspecialchars($user['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>">
                                 <i class="fa-solid fa-plus"></i>
                             </button>
                             <?php if (!$isMainAdmin): ?>
                                 <?php unset($user['password_hash']); ?>
-                                <button onclick='abrirModalEditar(<?= json_encode($user, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
+                                <button type="button" data-action="call-json" data-fn="abrirModalEditar" data-payload='<?= json_encode($user, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
                                         class="px-2.5 py-1.5 rounded-xl text-blue-600 hover:bg-blue-50 border border-slate-200 text-xs font-bold transition flex items-center gap-1" title="Editar Integrante">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
@@ -260,7 +260,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         $ini = strtoupper(substr($pal[0] ?? 'U', 0, 1) . substr($pal[1] ?? '', 0, 1));
                         $primerNombre = $pal[0] . (isset($pal[1]) ? ' ' . substr($pal[1], 0, 1) . '.' : '');
                     ?>
-                        <button type="button" onclick="seleccionarPerfilBoveda('<?= (int) $it_u['id'] ?>')" data-perfil-btn="<?= (int) $it_u['id'] ?>"
+                        <button type="button" data-action="select-perfil-boveda" data-perfil="<?= (int) $it_u['id'] ?>" data-perfil-btn="<?= (int) $it_u['id'] ?>"
                                 class="perfil-card text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 bg-slate-800/80 border-slate-700/80 hover:bg-slate-700/80 text-white">
                             <div class="flex items-center justify-between">
                                 <span class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-[10px] font-black text-white"><?= htmlspecialchars($ini) ?></span>
@@ -373,10 +373,10 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <td class="py-3.5 px-4">
                                         <div class="flex items-center gap-2">
                                             <input type="password" readonly value="<?= $cw['tiene_password'] ? '••••••••' : '' ?>" id="web_pass_<?= $cw['id'] ?>" data-tipo="web" data-id="<?= (int)$cw['id'] ?>" class="bg-slate-100 border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-mono text-slate-800 w-32 focus:outline-none">
-                                            <button type="button" onclick="togglePassVisibility('web_pass_<?= $cw['id'] ?>', this)" class="p-1 text-slate-400 hover:text-slate-600" title="Mostrar/Ocultar">
+                                            <button type="button" data-action="toggle-pass-web" data-target="web_pass_<?= (int)$cw['id'] ?>" class="p-1 text-slate-400 hover:text-slate-600" title="Mostrar/Ocultar">
                                                 <i class="fa-solid fa-eye text-xs"></i>
                                             </button>
-                                            <button type="button" onclick="copiarPassWebSafe('web_pass_<?= $cw['id'] ?>', this)" class="p-1 text-slate-400 hover:text-cyan-600" title="Copiar Contraseña">
+                                            <button type="button" data-action="copy-pass-web" data-target="web_pass_<?= (int)$cw['id'] ?>" class="p-1 text-slate-400 hover:text-cyan-600" title="Copiar Contraseña">
                                                 <i class="fa-solid fa-copy text-xs"></i>
                                             </button>
                                         </div>
@@ -388,7 +388,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
                                     <td class="py-3.5 px-4 text-center">
                                         <div class="flex items-center justify-center gap-1">
-                                            <button onclick='abrirModalEditarWeb(<?= json_encode($cw, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' class="p-1.5 rounded-lg text-cyan-600 hover:bg-cyan-50 transition" title="Editar">
+                                            <button type="button" data-action="call-json" data-fn="abrirModalEditarWeb" data-payload='<?= json_encode($cw, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' class="p-1.5 rounded-lg text-cyan-600 hover:bg-cyan-50 transition" title="Editar">
                                                 <i class="fa-solid fa-pen-to-square"></i>
                                             </button>
                                             <form method="POST" action="guardar.php"

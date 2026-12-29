@@ -227,7 +227,7 @@ function obtenerEstiloISP($proveedor) {
             <?php foreach ($empresas as $emp): 
                 $cant_emp_isp = count(array_filter($enlaces, fn($e) => $e['empresa_id'] == $emp['id']));
             ?>
-                <button type="button" onclick="filtrarPorEmpresaISP('<?= htmlspecialchars($emp['nombre']) ?>', this)" 
+                <button type="button" data-action="filter-empresa-isp" data-empresa="<?= htmlspecialchars($emp['nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>" 
                     class="btn-filtro-emp-isp px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-xs shrink-0 flex items-center gap-1.5">
                     <span><?= htmlspecialchars($emp['nombre']) ?></span>
                     <span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-bold font-mono"><?= $cant_emp_isp ?></span>
@@ -349,7 +349,7 @@ function obtenerEstiloISP($proveedor) {
                                             <?= htmlspecialchars($e['numero_cliente'] ?: 'Sin ID registrado') ?>
                                         </span>
                                         <?php if (!empty($e['numero_cliente'])): ?>
-                                            <button type="button" onclick="copiarTextoAlPortapapeles('<?= addslashes($e['numero_cliente']) ?>', this)"
+                                            <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($e['numero_cliente'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                 class="text-slate-400 hover:text-cyan-600 transition p-0.5" title="Copiar N° de Cliente">
                                                 <i class="fa-regular fa-copy text-xs"></i>
                                             </button>
@@ -375,12 +375,19 @@ function obtenerEstiloISP($proveedor) {
                                         <span>Configuración de Red IP</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <button type="button" onclick="lanzarPingDesdeTarjeta('<?= addslashes($e['ip_publica'] ?: $e['puerta_enlace']) ?>', '<?= addslashes($e['proveedor']) ?> (<?= addslashes($e['empresa_nombre']) ?>)', '<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['dns_preferido']) ?>', '<?= addslashes($e['dns_alternativo']) ?>')"
+                                        <button type="button"
+                                            data-action="ping-tarjeta"
+                                            data-target="<?= htmlspecialchars($e['ip_publica'] ?: $e['puerta_enlace'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                            data-label="<?= htmlspecialchars($e['proveedor'] . ' (' . $e['empresa_nombre'] . ')', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                            data-ip="<?= htmlspecialchars($e['ip_publica'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                            data-gw="<?= htmlspecialchars($e['puerta_enlace'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                            data-dns1="<?= htmlspecialchars($e['dns_preferido'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                            data-dns2="<?= htmlspecialchars($e['dns_alternativo'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                             class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/50 flex items-center gap-1 transition"
                                             title="Abrir consola y diagnosticar este enlace">
                                             <i class="fa-solid fa-bolt text-[9px] text-cyan-400"></i> Ping WAN
                                         </button>
-                                        <button type="button" onclick="copiarTextoAlPortapapeles(`<?= addslashes($configCompleta) ?>`, this)"
+                                        <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($configCompleta, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                             class="text-[10px] font-mono text-slate-400 hover:text-cyan-400 flex items-center gap-1 transition"
                                             title="Copiar parámetros de red completos">
                                             <i class="fa-regular fa-copy text-[10px]"></i> Copiar Todo
@@ -398,12 +405,19 @@ function obtenerEstiloISP($proveedor) {
                                             </span>
                                             <div class="flex items-center gap-1.5 shrink-0">
                                                 <?php if (!empty($e['ip_publica'])): ?>
-                                                    <button type="button" onclick="lanzarPingDesdeTarjeta('<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['proveedor']) ?> - IP Pública', '<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['dns_preferido']) ?>', '<?= addslashes($e['dns_alternativo']) ?>')"
+                                                    <button type="button"
+                                                        data-action="ping-tarjeta"
+                                                        data-target="<?= htmlspecialchars($e['ip_publica'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-label="<?= htmlspecialchars($e['proveedor'] . ' - IP Pública', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-ip="<?= htmlspecialchars($e['ip_publica'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-gw="<?= htmlspecialchars($e['puerta_enlace'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-dns1="<?= htmlspecialchars($e['dns_preferido'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-dns2="<?= htmlspecialchars($e['dns_alternativo'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                         class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition flex items-center gap-1"
                                                         title="Hacer Ping a la IP Pública">
                                                         <i class="fa-solid fa-terminal text-[9px]"></i> Ping
                                                     </button>
-                                                    <button type="button" onclick="copiarTextoAlPortapapeles('<?= addslashes($e['ip_publica']) ?>', this)"
+                                                    <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($e['ip_publica'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                         class="text-slate-400 hover:text-emerald-300 p-0.5" title="Copiar IP">
                                                         <i class="fa-regular fa-copy text-xs"></i>
                                                     </button>
@@ -429,12 +443,19 @@ function obtenerEstiloISP($proveedor) {
                                             </span>
                                             <div class="flex items-center gap-1.5 shrink-0">
                                                 <?php if (!empty($e['puerta_enlace'])): ?>
-                                                    <button type="button" onclick="lanzarPingDesdeTarjeta('<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['proveedor']) ?> - Gateway', '<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['dns_preferido']) ?>', '<?= addslashes($e['dns_alternativo']) ?>')"
+                                                    <button type="button"
+                                                        data-action="ping-tarjeta"
+                                                        data-target="<?= htmlspecialchars($e['puerta_enlace'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-label="<?= htmlspecialchars($e['proveedor'] . ' - Gateway', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-ip="<?= htmlspecialchars($e['ip_publica'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-gw="<?= htmlspecialchars($e['puerta_enlace'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-dns1="<?= htmlspecialchars($e['dns_preferido'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                        data-dns2="<?= htmlspecialchars($e['dns_alternativo'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                         class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-1"
                                                         title="Hacer Ping al Gateway">
                                                         <i class="fa-solid fa-terminal text-[9px]"></i> Ping
                                                     </button>
-                                                    <button type="button" onclick="copiarTextoAlPortapapeles('<?= addslashes($e['puerta_enlace']) ?>', this)"
+                                                    <button type="button" data-action="copy-text" data-text="<?= htmlspecialchars($e['puerta_enlace'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                         class="text-slate-400 hover:text-cyan-200 p-0.5" title="Copiar Puerta de Enlace">
                                                         <i class="fa-regular fa-copy text-xs"></i>
                                                     </button>
@@ -449,7 +470,14 @@ function obtenerEstiloISP($proveedor) {
                                             <span class="text-[10px] text-slate-400 block tracking-wider uppercase font-semibold">DNS preferido</span>
                                             <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700/80 rounded-xl px-2.5 py-1.5 mt-0.5 text-slate-300 text-[11px]">
                                                 <span class="truncate select-all mr-1"><?= htmlspecialchars($e['dns_preferido'] ?: '1.1.1.1') ?></span>
-                                                <button type="button" onclick="lanzarPingDesdeTarjeta('<?= addslashes($e['dns_preferido'] ?: '1.1.1.1') ?>', 'DNS 1 (<?= addslashes($e['proveedor']) ?>)', '<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['dns_preferido']) ?>', '<?= addslashes($e['dns_alternativo']) ?>')"
+                                                <button type="button"
+                                                    data-action="ping-tarjeta"
+                                                    data-target="<?= htmlspecialchars($e['dns_preferido'] ?: '1.1.1.1', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-label="<?= htmlspecialchars('DNS 1 (' . $e['proveedor'] . ')', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-ip="<?= htmlspecialchars($e['ip_publica'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-gw="<?= htmlspecialchars($e['puerta_enlace'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-dns1="<?= htmlspecialchars($e['dns_preferido'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-dns2="<?= htmlspecialchars($e['dns_alternativo'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                     class="text-slate-400 hover:text-cyan-400 text-[10px] px-1 shrink-0" title="Ping DNS 1">
                                                     <i class="fa-solid fa-bolt"></i>
                                                 </button>
@@ -459,7 +487,14 @@ function obtenerEstiloISP($proveedor) {
                                             <span class="text-[10px] text-slate-400 block tracking-wider uppercase font-semibold">DNS alternativo</span>
                                             <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700/80 rounded-xl px-2.5 py-1.5 mt-0.5 text-slate-300 text-[11px]">
                                                 <span class="truncate select-all mr-1"><?= htmlspecialchars($e['dns_alternativo'] ?: '8.8.8.8') ?></span>
-                                                <button type="button" onclick="lanzarPingDesdeTarjeta('<?= addslashes($e['dns_alternativo'] ?: '8.8.8.8') ?>', 'DNS 2 (<?= addslashes($e['proveedor']) ?>)', '<?= addslashes($e['ip_publica']) ?>', '<?= addslashes($e['puerta_enlace']) ?>', '<?= addslashes($e['dns_preferido']) ?>', '<?= addslashes($e['dns_alternativo']) ?>')"
+                                                <button type="button"
+                                                    data-action="ping-tarjeta"
+                                                    data-target="<?= htmlspecialchars($e['dns_alternativo'] ?: '8.8.8.8', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-label="<?= htmlspecialchars('DNS 2 (' . $e['proveedor'] . ')', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-ip="<?= htmlspecialchars($e['ip_publica'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-gw="<?= htmlspecialchars($e['puerta_enlace'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-dns1="<?= htmlspecialchars($e['dns_preferido'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
+                                                    data-dns2="<?= htmlspecialchars($e['dns_alternativo'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                                     class="text-slate-400 hover:text-cyan-400 text-[10px] px-1 shrink-0" title="Ping DNS 2">
                                                     <i class="fa-solid fa-bolt"></i>
                                                 </button>
@@ -503,13 +538,19 @@ function obtenerEstiloISP($proveedor) {
 
                         <!-- Botones de Acción -->
                         <div class="flex items-center gap-1.5">
-                            <button type="button" onclick='abrirEditarEnlace(<?= json_encode($e, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
+                            <button type="button"
+                                data-action="call-json"
+                                data-fn="abrirEditarEnlace"
+                                data-payload='<?= json_encode($e, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>'
                                 class="h-8 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 transition shadow-xs flex items-center gap-1.5"
                                 title="Editar enlace">
                                 <i class="fa-solid fa-pen-to-square text-xs text-slate-500"></i>
                                 <span>Editar</span>
                             </button>
-                            <button type="button" onclick="confirmarEliminarEnlace(<?= $e['id'] ?>, '<?= addslashes($e['proveedor']) ?> - <?= addslashes($e['sucursal_nombre']) ?>')"
+                            <button type="button"
+                                data-action="confirm-delete-enlace"
+                                data-id="<?= (int) $e['id'] ?>"
+                                data-label="<?= htmlspecialchars($e['proveedor'] . ' - ' . $e['sucursal_nombre'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                 class="h-8 w-8 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition shadow-xs flex items-center justify-center"
                                 title="Eliminar enlace">
                                 <i class="fa-solid fa-trash-can text-xs"></i>

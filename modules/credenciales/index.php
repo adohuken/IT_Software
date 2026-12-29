@@ -374,7 +374,9 @@ if ($tab === 'm365') {
                                     data-asignacion="<?= $estaAsignada ? 'asignada' : 'libre' ?>"
                                     data-estado="<?= htmlspecialchars($m365['estado'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                     data-search-text="<?= htmlspecialchars($searchText, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
-                                    onclick='verDetalleM365(<?= $m365Json ?>)'>
+                                    data-action="call-json"
+                                    data-fn="verDetalleM365"
+                                    data-payload='<?= $m365Json ?>'>
                                     <!-- 1. Usuario Asignado (Avatar con iniciales + Nombre + Correo M365) -->
                                     <td class="py-3.5 px-4">
                                         <div class="flex items-center gap-3">
@@ -416,20 +418,29 @@ if ($tab === 'm365') {
                                     <td class="py-3.5 px-4 text-right">
                                         <div class="flex items-center justify-end gap-1.5" onclick="event.stopPropagation();">
                                             <button type="button"
-                                                onclick='event.stopPropagation(); verDetalleM365(<?= $m365Json ?>)'
+                                                data-action="call-json"
+                                                data-stop-propagation="1"
+                                                data-fn="verDetalleM365"
+                                                data-payload='<?= $m365Json ?>'
                                                 class="h-8 w-8 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200/80 hover:border-blue-200 flex items-center justify-center text-slate-500 hover:text-blue-600 transition"
                                                 title="Ver Detalle (cargo, empresa, contraseña y equipo)">
                                                 <i class="fa-regular fa-eye text-xs"></i>
                                             </button>
                                             <button type="button"
-                                                onclick='event.stopPropagation(); abrirEditarM365(<?= $m365Json ?>)'
+                                                data-action="call-json"
+                                                data-stop-propagation="1"
+                                                data-fn="abrirEditarM365"
+                                                data-payload='<?= $m365Json ?>'
                                                 class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-700 text-[11px] font-semibold transition whitespace-nowrap"
                                                 title="Editar Licencia">
                                                 <i class="fa-solid fa-pen text-[10px]"></i>
                                                 <span>Editar Licencia</span>
                                             </button>
                                             <button type="button"
-                                                onclick="event.stopPropagation(); confirmarEliminar('guardar.php?action=delete_m365&id=<?= (int) $m365['id'] ?>', 'esta cuenta de Microsoft 365')"
+                                                data-action="confirm-delete-url"
+                                                data-stop-propagation="1"
+                                                data-url="guardar.php?action=delete_m365&id=<?= (int) $m365['id'] ?>"
+                                                data-label="esta cuenta de Microsoft 365"
                                                 class="h-8 w-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-600 transition"
                                                 title="Eliminar Licencia">
                                                 <i class="fa-regular fa-trash-can text-xs"></i>
@@ -510,7 +521,9 @@ if ($tab === 'm365') {
                                 <tr class="item-fila hover:bg-violet-50/30 cursor-pointer transition border-b border-slate-100 group"
                                     data-empresa="<?= htmlspecialchars($t_empresa, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
                                     data-search-text="<?= htmlspecialchars($searchTextT, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>"
-                                    onclick='abrirEditarTenant(<?= $tenantJson ?>)'>
+                                    data-action="call-json"
+                                    data-fn="abrirEditarTenant"
+                                    data-payload='<?= $tenantJson ?>'>
                                     <td class="py-3 px-3 text-center text-xs font-mono font-medium text-slate-400 group-hover:text-violet-600 num-cell">
                                         <?= $num_tenant++ ?>
                                     </td>
@@ -587,13 +600,19 @@ if ($tab === 'm365') {
                                     <td class="py-3 px-4 text-center">
                                         <div class="flex items-center justify-center gap-1" onclick="event.stopPropagation();">
                                             <button type="button"
-                                                onclick='event.stopPropagation(); abrirEditarTenant(<?= $tenantJson ?>)'
+                                                data-action="call-json"
+                                                data-stop-propagation="1"
+                                                data-fn="abrirEditarTenant"
+                                                data-payload='<?= $tenantJson ?>'
                                                 class="h-8 w-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition"
                                                 title="Editar">
                                                 <i class="fa-solid fa-pen text-xs"></i>
                                             </button>
                                             <button type="button"
-                                                onclick="event.stopPropagation(); confirmarEliminar('guardar.php?action=delete_tenant&id=<?= (int) $tenant['id'] ?>', 'este tenant')"
+                                                data-action="confirm-delete-url"
+                                                data-stop-propagation="1"
+                                                data-url="guardar.php?action=delete_tenant&id=<?= (int) $tenant['id'] ?>"
+                                                data-label="este tenant"
                                                 class="h-8 w-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-slate-400 hover:text-rose-600 transition"
                                                 title="Eliminar">
                                                 <i class="fa-regular fa-trash-can text-xs"></i>
